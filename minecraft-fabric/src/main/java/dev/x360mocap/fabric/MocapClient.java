@@ -2,6 +2,7 @@ package dev.x360mocap.fabric;
 
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.minecraft.network.PacketByteBuf;
@@ -41,6 +42,12 @@ public class MocapClient implements ClientModInitializer {
         });
 
         startUdpListener();
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+            client.execute(() -> {
+                PoseStore.clear();
+                latestLocalPose = null;
+            });
+        });
 
         // Network sends happen on the Minecraft client thread, not the UDP thread.
         // There is no Kinect movement/control mode: a live pose only drives animation.
