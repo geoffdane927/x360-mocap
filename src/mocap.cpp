@@ -3,45 +3,89 @@
 #include <string.h>
 
 #pragma pack(push, 1)
-struct TakeHeader { char magic[8]; unsigned int version, frameCount, jointCount; };
+struct TakeHeaderV1 {
+    char magic[8];
+    unsigned int version, frameCount, jointCount;
+};
+struct TakeHeaderV2 {
+    char magic[8];
+    unsigned int version, frameCount, jointCount;
+    unsigned int coordinateSystem;
+    unsigned int units;
+    unsigned int jointLayout;
+    unsigned int reserved;
+};
 #pragma pack(pop)
+
+static const unsigned int MOCAP_COORDINATES_KINECT_CAMERA_SPACE = 1;
+static const unsigned int MOCAP_UNITS_METRES = 1;
+static const unsigned int MOCAP_JOINT_LAYOUT_KINECT_V1 = 1;
 
 MocapTake::MocapTake() {}
 void MocapTake::Clear() { frames_.clear(); }
+
 bool MocapTake::Append(const MocapFrame& frame) {
     if (frames_.size() >= MOCAP_MAX_FRAMES) return false;
     frames_.push_back(frame);
     return true;
 }
+
 bool MocapTake::Save(const char* path) const {
     FILE* f = fopen(path, "wb");
     if (!f) return false;
-    TakeHeader h = {{'X','3','6','M','O','C','A','P'}, 1,
-                    (unsigned int)frames_.size(), MOCAP_JOINT_COUNT};
+
+    TakeHeaderV2 h = {
+        {'X','3','6','M','O','C','A','P'},
+        2,
+        (unsigned int)frames_.size(),
+        MOCAP_JOINT_COUNT,
+        MOCAP_COORDINATES_KINECT_CAMERA_SPACE,
+        MOCAP_UNITS_METRES,
+        MOCAP_JOINT_LAYOUT_KINECT_V1,
+        0
+    };
     bool ok = fwrite(&h, sizeof(h), 1, f) == 1;
     if (ok && !frames_.empty())
         ok = fwrite(&frames_[0], sizeof(MocapFrame), frames_.size(), f) == frames_.size();
+    if (fflush(f) != 0) ok = false;
     if (fclose(f) != 0) ok = false;
     return ok;
 }
+
 bool MocapTake::Load(const char* path) {
     FILE* f = fopen(path, "rb");
     if (!f) return false;
-    TakeHeader h;
-    bool ok = fread(&h, sizeof(h), 1, f) == 1 &&
-        memcmp(h.magic, "X36MOCAP", 8) == 0 && h.version == 1 &&
-        h.jointCount == MOCAP_JOINT_COUNT && h.frameCount > 0 &&
-        h.frameCount <= MOCAP_MAX_FRAMES;
+
+    TakeHeaderV1 base;
+    bool ok = fread(&base, sizeof(base), 1, f) == 1 &&
+        memcmp(base.magic, "X36MOCAP", 8) == 0 &&
+        base.jointCount == MOCAP_JOINT_COUNT &&
+        base.frameCount > 0 && base.frameCount <= MOCAP_MAX_FRAMES;
+
+    unsigned int version = ok ? base.version : 0;
+    if (ok && version == 2) {
+        // Read the metadata tail. Version 2 explicitly identifies XYZ values
+        // as Kinect camera-space metres and fixes the 20-joint index order.
+        unsigned int metadata[4];
+        ok = fread(metadata, sizeof(unsigned int), 4, f) == 4 &&
+            metadata[0] == MOCAP_COORDINATES_KINECT_CAMERA_SPACE &&
+            metadata[1] == MOCAP_UNITS_METRES &&
+            metadata[2] == MOCAP_JOINT_LAYOUT_KINECT_V1;
+    } else if (ok && version != 1) {
+        ok = false;
+    }
+
     frames_.clear();
     if (ok) {
-        frames_.resize(h.frameCount);
-        if (fread(&frames_[0], sizeof(MocapFrame), h.frameCount, f) != h.frameCount)
+        frames_.resize(base.frameCount);
+        if (fread(&frames_[0], sizeof(MocapFrame), base.frameCount, f) != base.frameCount)
             ok = false;
     }
     fclose(f);
     if (!ok) frames_.clear();
     return ok;
 }
+
 const MocapFrame* MocapTake::At(unsigned int i) const {
     return i < frames_.size() ? &frames_[i] : 0;
 }
