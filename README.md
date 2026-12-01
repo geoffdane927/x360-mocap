@@ -59,7 +59,7 @@ If deployment or launch fails, the XEX should still be present in build\\Release
 
 For a command-line compile without automatic console deployment, run build.bat from a Windows command prompt (or pass the XDK folder as its first argument). It compiles all src/*.cpp files with the XDK Xenon compiler, links the NUI/D3D libraries, and packages build/Release/bin/default.xex.
 
-Required headers/libraries are the XDK NUI API, Xbox 360 XInput (provided by the XDK title libraries), D3D9, and D3DX9 shader compiler. The renderer is Xenon-specific: shader-based (no fixed-function pipeline), uses a vertex buffer, and creates CPU-updated textures in D3DFMT_LIN_A8R8G8B8.
+Required headers/libraries are the XDK NUI API, Xbox 360 XInput (provided by the XDK title libraries), D3D9, D3DX9 shader compiler, and XNet/Winsock (xnet.lib). The renderer uses the Xbox shader profiles xvs_3_0/xps_3_0 and D3DPOOL_DEFAULT textures. The renderer is Xenon-specific: shader-based (no fixed-function pipeline), uses a vertex buffer, and creates CPU-updated textures in D3DFMT_LIN_A8R8G8B8.
 
 See docs/XDK_INTEGRATION.md.
 
