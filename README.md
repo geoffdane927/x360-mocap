@@ -20,8 +20,11 @@ Takes are written to `Hdd1:\\Mocap\\TAKE000.MOC` (with a USB fallback) using a v
 ## Current implementation status
 - Recording state machine and A-button edge detection.
 - Versioned take serialization and playback cursor.
-- Live skeleton data model and skeleton-view renderer.
+- Live skeleton data acquisition and timestamped recording.
 - Kinect NUI initialization and skeleton polling.
 - Camera panel currently reports stream status; RGB texture acquisition/display is isolated as the next hardware integration step because the Xbox 360 XDK's NUI image-frame interface differs between XDK drops. No fake camera image is generated.
 
 See [docs/XDK_INTEGRATION.md](docs/XDK_INTEGRATION.md) before building.
+
+
+**Important:** this repository is currently a capture/backend foundation. It is not yet the complete visual mocap application requested: a D3D9/XUI screen, live RGB image stream, on-screen skeleton renderer, take browser, and user-accessible playback controls still need to be implemented and tested on an Xbox 360 with the matching XDK.
