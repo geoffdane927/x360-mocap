@@ -30,6 +30,13 @@ The console can send each tracked skeleton frame to a Windows PC over your local
 
 The Xbox UI reports the destination as `UDP stream -> 10.10.20.113:27960`. To change the destination later, edit `STREAM_PC_IP` in `src/streaming.cpp` and rebuild. The wire protocol is documented in [docs/XDK_INTEGRATION.md](docs/XDK_INTEGRATION.md).
 
+
+## Minecraft 1.20.1 (Fabric) full-body companion
+
+A Fabric 1.20.1 companion mod is in [minecraft-fabric](minecraft-fabric/README.md). It consumes the existing Xbox UDP stream without changing the console destination: the Windows receiver now forwards each valid skeleton datagram to localhost UDP **27961**, where the mod listens. The mod relays tracked 3D poses through Fabric play networking so other modded players in the same world see the animated player model. Press **K** in Minecraft to toggle Kinect-driven walk-in-place movement. All players who need to see the animation must install the mod and Fabric API.
+
+The GitHub Actions workflow builds the mod and publishes a downloadable jar artifact: [Minecraft Fabric build workflow](https://github.com/geoffdane927/x360-mocap/actions/workflows/minecraft-fabric-build.yml). This initial companion implementation is not yet validated in a live Essential multiplayer session; see its README for installation and known limitations.
+
 ## Visual Studio 2010 build and automatic launch
 
 Open x360-mocap.sln in Visual Studio 2010 with the full Microsoft Xbox 360 XDK and its Visual C++ Xbox 360 platform integration installed. Select **Release | Xbox 360**, then use **Build Solution**.
