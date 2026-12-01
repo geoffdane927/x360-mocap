@@ -20,6 +20,23 @@ New takes are saved first to game:\\Mocap\\TAKE000.MOC. On Xbox 360, game:\\ ali
 
 The .MOC file contains timestamped 20-joint XYZ skeleton frames and tracking flags. It does not contain recorded camera video. Version 2 explicitly marks coordinates as Kinect v1 camera-space metres and records the joint layout; the loader remains backward-compatible with version 1 takes.
 
+## Live streaming to Windows
+
+The console can send each tracked skeleton frame to a Windows PC over your local network using UDP. This is skeleton-only streaming (timestamp, tracking ID, and 20 XYZ joints in metres); the RGB camera image is not sent.
+
+1. On Windows, run `tools\\run_windows_receiver.bat` (Python 3 required), or run `py -3 tools\\windows_receiver.py`. The receiver listens on UDP port **27960** and displays the live 3D skeleton.
+2. Run `ipconfig` on Windows and find the IPv4 address of the network adapter connected to the same LAN as the Xbox.
+3. Create a text file named `stream.cfg` in the same folder as the Xbox app's `default.xex`. Put the PC address and port on its own line, for example:
+
+   ```text
+   192.168.1.50:27960
+   ```
+
+   Replace that example IP with the actual Windows PC IPv4 address. `stream.cfg.example` is provided as a commented template.
+4. Allow Python (or the receiver script) to receive traffic on private networks in Windows Firewall. Start the receiver before launching the Xbox app.
+
+When configured, the Xbox UI reports the destination as `UDP stream -> PC_IP:27960`. Without `stream.cfg`, streaming remains disabled and the rest of the app runs normally. The wire protocol is documented in [docs/XDK_INTEGRATION.md](docs/XDK_INTEGRATION.md).
+
 ## Visual Studio 2010 build and automatic launch
 
 Open x360-mocap.sln in Visual Studio 2010 with the full Microsoft Xbox 360 XDK and its Visual C++ Xbox 360 platform integration installed. Select **Release | Xbox 360**, then use **Build Solution**.
@@ -48,4 +65,4 @@ See docs/XDK_INTEGRATION.md.
 
 ## Implementation / verification
 
-The project includes a dedicated color-stream event, skeleton/depth tracking, RGB texture upload, 3D XYZ capture/playback, controller navigation, and storage fallback logic. **The latest changes have not yet been compiled with the user's Xbox 360 XDK or tested on the physical console/Kinect.** The Visual Studio deployment/launch steps are configured but remain unverified on the user's exact XDK installation.
+The project includes a dedicated color-stream event, skeleton/depth tracking, RGB texture upload, 3D XYZ capture/playback, controller navigation, storage fallback logic, and optional UDP skeleton streaming to Windows. **The latest changes have not yet been compiled with the user's Xbox 360 XDK or tested on the physical console/Kinect.** The Visual Studio deployment/launch steps are configured but remain unverified on the user's exact XDK installation.
