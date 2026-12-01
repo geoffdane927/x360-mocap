@@ -2,7 +2,9 @@
 
 ## NUI device setup
 
-The Xbox 360 XDK's `NuiInitialize` takes **two** arguments: subsystem flags and a hardware-thread selector. This project requests color and skeleton support with `NUI_INITIALIZE_FLAG_USES_COLOR | NUI_INITIALIZE_FLAG_USES_SKELETON`, and passes `NUI_INITIALIZE_DEFAULT_HARDWARE_THREAD` as the second argument. It then explicitly enables skeleton tracking and opens the color stream. Do not use the desktop Kinect SDK's one-argument form.
+The Xbox 360 XDK's `NuiInitialize` takes **two** arguments: subsystem flags and a hardware-thread selector. This project requests color, skeleton, and depth/player-index support, and passes `NUI_INITIALIZE_DEFAULT_HARDWARE_THREAD` as the second argument. It then registers the NUI frame-end event, explicitly enables skeleton tracking, and opens color and depth/player-index streams. Do not use the desktop Kinect SDK's one-argument form.
+
+**Required runtime data:** Xbox 360 NUI also loads its tracking databases from `$(XEDK)\\Redist\\xbox\\NaturalInput\\Databases`. The Visual Studio deployment mapping copies that directory's contents to the same remote root as `default.xex`. Omitting these files can make `NuiInitialize` fail with `0x8301000D` (`E_NUI_DATABASE_NOT_FOUND`) even when the Kinect hardware works in other games. This deployment mapping follows the Microsoft XDK NaturalInput sample projects.
 - `NuiSkeletonTrackingEnable`
 - `NuiImageStreamOpen(NUI_IMAGE_TYPE_COLOR, NUI_IMAGE_RESOLUTION_640x480, ...)`
 
@@ -18,7 +20,7 @@ The API call pattern follows the Kinect NUI image-stream model documented in the
 
 Open the root `x360-mocap.sln` with Visual Studio 2010 and the full Xbox 360 XDK installed, including the XDK's **Xbox 360** C++ platform integration. Build the `Release | Xbox 360` configuration.
 
-The project file uses the XDK `2010-01` platform toolset and declares a `CopyToHardDrive` deployment target. The post-build event runs:
+The project file uses the XDK `2010-01` platform toolset and declares a `CopyToHardDrive` deployment target. It deploys both `default.xex` and the XDK NaturalInput database files from `$(XEDK)\\Redist\\xbox\\NaturalInput\\Databases` to the console's remote root. The post-build event runs:
 
 ```bat
 "%XEDK%\\bin\\win32\\xbreboot.exe" $(RemotePath)
