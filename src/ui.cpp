@@ -310,6 +310,17 @@ void MocapUI::Render(const char* status,const char* streamStatus,bool recording,
         }
         device_->SetTexture(0,0);
         device_->EndScene();
-        device_->Present(0,0,0,0);
+    } else {
+        OutputDebugStringA("[x360-mocap] Vertex buffer Lock failed; frame not drawn\\r\\n");
+    }
+    // Present even on a transient vertex-buffer lock failure so the user
+    // never gets a permanently stale/black front buffer.
+    HRESULT presentResult=device_->Present(0,0,0,0);
+    static bool reportedPresentFailure=false;
+    if(FAILED(presentResult) && !reportedPresentFailure) {
+        char message[96];
+        sprintf(message,"[x360-mocap] Present failed: 0x%08lx\\r\\n",(unsigned long)presentResult);
+        OutputDebugStringA(message);
+        reportedPresentFailure=true;
     }
 }
