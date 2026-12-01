@@ -31,6 +31,8 @@ public class MocapClient implements ClientModInitializer {
     private static volatile Pose latestLocalPose;
     private static boolean enabled;
     private static long lastSent;
+    private static float calibratedHipX;
+    private static boolean calibrated;
 
     @Override
     public void onInitializeClient() {
@@ -52,9 +54,12 @@ public class MocapClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (TOGGLE.wasPressed()) {
                 enabled = !enabled;
+                Pose current = latestLocalPose;
+                calibrated = enabled && current != null && current.has(0);
+                if (calibrated) calibratedHipX = current.x(0);
                 if (client.player != null) {
                     client.player.sendMessage(Text.literal(enabled
-                            ? "Kinect control ON - walk in place to move; K to disable"
+                            ? "Kinect control ON - walk in place; lean sideways to strafe"
                             : "Kinect control OFF"), true);
                 }
             }
@@ -67,11 +72,17 @@ public class MocapClient implements ClientModInitializer {
                 float leftLift = Math.max(0.0f, pose.y(13) - pose.y(0) + 0.34f);
                 float rightLift = Math.max(0.0f, pose.y(17) - pose.y(0) + 0.34f);
                 float lift = Math.min(0.55f, Math.max(leftLift, rightLift));
-                float speed = Math.max(0.0f, lift - 0.06f) * 0.34f;
-                if (speed > 0.008f) {
+                float forward = Math.max(0.0f, lift - 0.06f) * 0.34f;
+                if (!calibrated) {
+                    calibratedHipX = pose.x(0);
+                    calibrated = true;
+                }
+                // Shift left/right from the calibrated standing position to strafe.
+                float strafe = clamp((pose.x(0) - calibratedHipX) * 1.15f, -0.16f, 0.16f);
+                if (forward > 0.008f || Math.abs(strafe) > 0.008f) {
                     float yaw = (float) Math.toRadians(client.player.getYaw());
-                    double vx = -Math.sin(yaw) * speed;
-                    double vz = Math.cos(yaw) * speed;
+                    double vx = -Math.sin(yaw) * forward + Math.cos(yaw) * strafe;
+                    double vz = Math.cos(yaw) * forward + Math.sin(yaw) * strafe;
                     client.player.setVelocity(vx, client.player.getVelocity().y, vz);
                 }
             }
@@ -146,6 +157,10 @@ public class MocapClient implements ClientModInitializer {
             }
             ClientPlayNetworking.send(MocapMod.POSE_C2S, buf);
         }
+    }
+
+    private static float clamp(float value, float min, float max) {
+        return Math.max(min, Math.min(max, value));
     }
 
     public static Pose localPose() { return latestLocalPose; }
