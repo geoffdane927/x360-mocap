@@ -13,6 +13,8 @@ static char g_status[128] = "Starting Kinect...";
 
 static bool SaveTake() {
     char path[64];
+    CreateDirectoryA("Hdd1:\\Mocap", 0);
+    CreateDirectoryA("Usb0:\\Mocap", 0);
     for (unsigned int n = g_takeNumber; n < 1000; ++n) {
         sprintf(path, "Hdd1:\\Mocap\\TAKE%03u.MOC", n);
         if (g_recorder.StopAndSave(path)) {
