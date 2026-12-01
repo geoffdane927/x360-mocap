@@ -8,7 +8,7 @@ The title initializes Kinect color and skeleton subsystems together:
 - `NuiSkeletonTrackingEnable`
 - `NuiImageStreamOpen(NUI_IMAGE_TYPE_COLOR, NUI_IMAGE_RESOLUTION_640x480, ...)`
 
-The game loop polls `NuiSkeletonGetNextFrame` and `NuiImageStreamGetNextFrame`. Every acquired image frame is locked, copied to a CPU staging buffer, unlocked, and released with `NuiImageStreamReleaseFrame`. The D3D9 renderer uploads that buffer to a dynamic 640x480 texture. This is a live preview only; the .MOC take stores skeleton data, not video.
+The game loop polls `NuiSkeletonGetNextFrame` and `NuiImageStreamGetNextFrame`. Every acquired image frame is locked, copied to a CPU staging buffer, unlocked, and released with `NuiImageStreamReleaseFrame`. The D3D9 renderer uploads that buffer to a 640x480 linear-layout texture. This is a live preview only; the .MOC take stores skeleton data, not video.
 
 The API call pattern follows the Kinect NUI image-stream model documented in the Microsoft Kinect NUI API references and samples. Use the headers and import libraries shipped with the target Xbox 360 XDK, not Kinect for Windows DLLs.
 
