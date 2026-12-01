@@ -26,7 +26,6 @@ private:
     IDirect3DVertexBuffer9* vertexBuffer_;
     bool cameraReady_;
     bool BuildFontTexture();
-    bool CompileShader(const char* source, const char* profile, void** output);
     void FillRect(float x, float y, float w, float h, DWORD color);
     void Line(float x1, float y1, float x2, float y2, DWORD color, float width);
     void Text(float x, float y, float scale, DWORD color, const char* value);
