@@ -3,16 +3,6 @@
 #include <stdio.h>
 #include <string.h>
 
-// Older Xbox 360 NUI headers declare LockRect with this structure layout
-// but do not publish the typedef from the desktop Kinect SDK.
-#ifndef NUI_LOCKED_RECT
-struct NUI_LOCKED_RECT {
-    LONG Pitch;
-    LONG size;
-    PBYTE pBits;
-};
-#endif
-
 static const unsigned int COLOR_WIDTH = 640;
 static const unsigned int COLOR_HEIGHT = 480;
 
@@ -21,9 +11,12 @@ KinectNui::KinectNui()
     strcpy(status_, "Kinect not initialized");
 }
 bool KinectNui::Initialize() {
-    // The Xbox 360 XDK exposes the console NUI initializer as a no-argument
-    // function. Unlike the desktop Kinect SDK, subsystem selection is implicit.
-    HRESULT hr = NuiInitialize();
+    // Request both streams used by this application. Skeleton tracking is
+    // enabled below; the flag also initializes the NUI skeleton subsystem.
+    const DWORD nuiFlags =
+        NUI_INITIALIZE_FLAG_USES_COLOR |
+        NUI_INITIALIZE_FLAG_USES_SKELETON;
+    HRESULT hr = NuiInitialize(nuiFlags);
     if (FAILED(hr)) {
         sprintf(status_, "NuiInitialize failed: 0x%08lx", (unsigned long)hr);
         return false;
@@ -90,13 +83,12 @@ bool KinectNui::PollColor(BYTE* destination, unsigned int destinationPitch) {
     if (FAILED(hr) || !imageFrame) return false;
 
     bool copied = false;
-    // Layout used by INuiFrameTexture::LockRect: pitch, byte count, bits.
-    // The Xbox XDK's NUI headers omit the desktop SDK's NUI_LOCKED_RECT typedef.
-    NUI_LOCKED_RECT locked;
+    // Xbox 360's D3DTexture::LockRect requires the Direct3D lock structure.
+    D3DLOCKED_RECT locked;
     ZeroMemory(&locked, sizeof(locked));
     if (imageFrame->pFrameTexture &&
         SUCCEEDED(imageFrame->pFrameTexture->LockRect(0, &locked, 0, 0)) &&
-        locked.pBits && locked.Pitch >= (LONG)(COLOR_WIDTH * 4)) {
+        locked.pBits && locked.Pitch >= (INT)(COLOR_WIDTH * 4)) {
         const BYTE* source = (const BYTE*)locked.pBits;
         for (unsigned int y = 0; y < COLOR_HEIGHT; ++y) {
             BYTE* row = destination + y * destinationPitch;
