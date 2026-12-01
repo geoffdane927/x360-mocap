@@ -217,8 +217,8 @@ void MocapUI::DrawSkeleton(const MocapFrame* frame,float x,float y,float w,float
     for(unsigned int j=0;j<MOCAP_JOINT_COUNT;++j)
         if(frame->joints[j].tracked) FillRect(px[j]-5,py[j]-5,10,10,0xFFFFD166);
 }
-void MocapUI::Render(const char* status,bool recording,bool playing,
-    const char* streamStatus,bool hasLiveSkeleton,const MocapFrame* liveFrame,const MocapFrame* playbackFrame,
+void MocapUI::Render(const char* status,const char* streamStatus,bool recording,bool playing,
+    bool hasLiveSkeleton,const MocapFrame* liveFrame,const MocapFrame* playbackFrame,
     unsigned int takeIndex,unsigned int takeCount,unsigned int frameCount) {
     if(!device_||!vertexBuffer_) return;
     s_colorCount=s_imageCount=s_textCount=0;
