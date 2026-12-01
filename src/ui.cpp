@@ -218,7 +218,7 @@ void MocapUI::DrawSkeleton(const MocapFrame* frame,float x,float y,float w,float
         if(frame->joints[j].tracked) FillRect(px[j]-5,py[j]-5,10,10,0xFFFFD166);
 }
 void MocapUI::Render(const char* status,bool recording,bool playing,
-    bool hasLiveSkeleton,const MocapFrame* liveFrame,const MocapFrame* playbackFrame,
+    const char* streamStatus,bool hasLiveSkeleton,const MocapFrame* liveFrame,const MocapFrame* playbackFrame,
     unsigned int takeIndex,unsigned int takeCount,unsigned int frameCount) {
     if(!device_||!vertexBuffer_) return;
     s_colorCount=s_imageCount=s_textCount=0;
@@ -249,7 +249,8 @@ void MocapUI::Render(const char* status,bool recording,bool playing,
     char info[128];
     sprintf(info,"TAKE %03u / %03u    FRAMES: %u",takeIndex,takeCount,frameCount);
     Text(44,608,2.0f,0xFF8DA6B8,info);
-    Text(44,650,1.8f,0xFFEAF4FF,"A RECORD / STOP+SAVE    X PLAY / STOP    B LIVE    D-PAD SELECT TAKE");
+    Text(44,632,1.7f,0xFF62D6A7,streamStatus?streamStatus:"Streaming off");
+    Text(44,664,1.8f,0xFFEAF4FF,"A RECORD / STOP+SAVE    X PLAY / STOP    B LIVE    D-PAD SELECT TAKE");
 
     void* memory=0;
     if(SUCCEEDED(vertexBuffer_->Lock(0,0,&memory,0))) {
