@@ -26,6 +26,7 @@
     <IntDir>$(SolutionDir)build\$(Configuration)\obj\</IntDir>
     <OutputFile>$(OutDir)default.exe</OutputFile>
     <ImageXexOutput>$(OutDir)default.xex</ImageXexOutput>
+    <ImagePath>$(ImageXexOutput)</ImagePath>
   </PropertyGroup>
   <ItemDefinitionGroup>
     <ClCompile>
@@ -42,6 +43,14 @@
       <SetChecksum>true</SetChecksum>
       <OptimizeReferences>true</OptimizeReferences>
     </Link>
+    <Deploy>
+      <DeploymentType>CopyToHardDrive</DeploymentType>
+      <DeploymentFiles>$(RemoteRoot)=$(ImagePath)</DeploymentFiles>
+    </Deploy>
+    <PostBuildEvent>
+      <Message>Launching the deployed XEX on the default Xbox 360 Neighborhood console</Message>
+      <Command>"$(XEDK)\bin\win32\xbreboot.exe" $(RemotePath)</Command>
+    </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="src\font8x8.h" />
