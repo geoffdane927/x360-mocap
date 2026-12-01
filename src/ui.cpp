@@ -105,12 +105,15 @@ bool MocapUI::BuildFontTexture() {
     return true;
 }
 bool MocapUI::Initialize() {
+    OutputDebugStringA("[x360-mocap] UI init: entering Direct3DCreate9\r\n");
     d3d_=Direct3DCreate9(D3D_SDK_VERSION);
     if(!d3d_) { OutputDebugStringA("[x360-mocap] Direct3DCreate9 failed\\r\\n"); return false; }
+    OutputDebugStringA("[x360-mocap] UI init: Direct3DCreate9 succeeded\r\n");
     D3DPRESENT_PARAMETERS pp;
     ZeroMemory(&pp,sizeof(pp));
     XVIDEO_MODE videoMode;
     ZeroMemory(&videoMode,sizeof(videoMode));
+    OutputDebugStringA("[x360-mocap] UI init: querying video mode\r\n");
     XGetVideoMode(&videoMode);
     s_backBufferWidth=videoMode.dwDisplayWidth;
     s_backBufferHeight=videoMode.dwDisplayHeight;
@@ -129,6 +132,7 @@ bool MocapUI::Initialize() {
     pp.AutoDepthStencilFormat=D3DFMT_D24S8;
     pp.SwapEffect=D3DSWAPEFFECT_DISCARD;
     pp.PresentationInterval=D3DPRESENT_INTERVAL_ONE;
+    OutputDebugStringA("[x360-mocap] UI init: entering CreateDevice\r\n");
     HRESULT hr=d3d_->CreateDevice(D3DADAPTER_DEFAULT,D3DDEVTYPE_HAL,0,
         D3DCREATE_HARDWARE_VERTEXPROCESSING,&pp,&device_);
     if(FAILED(hr)) {
@@ -137,6 +141,7 @@ bool MocapUI::Initialize() {
         OutputDebugStringA(message);
         return false;
     }
+    OutputDebugStringA("[x360-mocap] UI init: CreateDevice succeeded\r\n");
     D3DVIEWPORT9 viewport;
     viewport.X=0; viewport.Y=0;
     viewport.Width=s_backBufferWidth; viewport.Height=s_backBufferHeight;
@@ -147,7 +152,9 @@ bool MocapUI::Initialize() {
     // resource is created. This also prevents an uninitialized black front
     // buffer while later initialization is running.
     device_->Clear(0,0,D3DCLEAR_TARGET,0xFF203850,1.0f,0);
+    OutputDebugStringA("[x360-mocap] UI init: entering initial Present\r\n");
     HRESULT initialPresent=device_->Present(0,0,0,0);
+    OutputDebugStringA("[x360-mocap] UI init: initial Present returned\r\n");
     if(FAILED(initialPresent)) {
         char message[96];
         sprintf(message,"[x360-mocap] Initial full-screen Present failed: 0x%08lx\\r\\n",(unsigned long)initialPresent);
@@ -172,8 +179,10 @@ bool MocapUI::Initialize() {
         {0,20,D3DDECLTYPE_FLOAT2,D3DDECLMETHOD_DEFAULT,D3DDECLUSAGE_TEXCOORD,0},
         D3DDECL_END()
     };
+    OutputDebugStringA("[x360-mocap] UI init: creating vertex declaration\r\n");
     hr=device_->CreateVertexDeclaration(decl,&vertexDecl_);
     if(FAILED(hr)) { OutputDebugStringA("[x360-mocap] CreateVertexDeclaration failed\\r\\n"); Shutdown(); return false; }
+    OutputDebugStringA("[x360-mocap] UI init: creating vertex buffer\r\n");
     hr=device_->CreateVertexBuffer(sizeof(UiVertex)*MAX_VERTS*3,
         D3DUSAGE_WRITEONLY,0,D3DPOOL_DEFAULT,&vertexBuffer_,0);
     if(FAILED(hr)) { OutputDebugStringA("[x360-mocap] CreateVertexBuffer failed\\r\\n"); Shutdown(); return false; }
@@ -184,8 +193,11 @@ bool MocapUI::Initialize() {
         "VO main(VI i){VO o;o.p=i.p;o.c=i.c;o.t=i.t;return o;}";
     static const char* psColor="float4 main(float4 c:COLOR0):COLOR{return c;}";
     static const char* psTexture="sampler s0:register(s0);float4 main(float4 c:COLOR0,float2 t:TEXCOORD0):COLOR{return tex2D(s0,t)*c;}";
+    OutputDebugStringA("[x360-mocap] UI init: compiling vertex shader\r\n");
     if(!CompileShader(vs,"xvs_3_0",(void**)&vertexShader_)) { OutputDebugStringA("[x360-mocap] Vertex shader compile/create failed\\r\\n"); Shutdown(); return false; }
+    OutputDebugStringA("[x360-mocap] UI init: compiling color pixel shader\r\n");
     if(!CompileShader(psColor,"xps_3_0",(void**)&colorShader_)) { OutputDebugStringA("[x360-mocap] Color pixel shader compile/create failed\\r\\n"); Shutdown(); return false; }
+    OutputDebugStringA("[x360-mocap] UI init: compiling optional texture shader\r\n");
     if(!CompileShader(psTexture,"xps_3_0",(void**)&textureShader_))
         OutputDebugStringA("[x360-mocap] Optional texture shader unavailable; camera panel disabled\\r\\n");
 
@@ -193,6 +205,7 @@ bool MocapUI::Initialize() {
     hr=device_->CreateTexture(640,480,1,0,D3DFMT_LIN_A8R8G8B8,
                               D3DPOOL_DEFAULT,&cameraTexture_,0);
     if(FAILED(hr)) cameraTexture_=0;
+    OutputDebugStringA("[x360-mocap] UI init: complete\r\n");
     return true;
 }
 void MocapUI::Shutdown() {
