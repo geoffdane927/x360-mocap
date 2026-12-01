@@ -2,7 +2,6 @@
 #include "mocap.h"
 #include "ui.h"
 #include <xtl.h>
-#include <xinput.h>
 #include <stdio.h>
 #include <string.h>
 
