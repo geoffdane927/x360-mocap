@@ -7,26 +7,52 @@ static const unsigned int COLOR_WIDTH = 640;
 static const unsigned int COLOR_HEIGHT = 480;
 
 KinectNui::KinectNui()
-    : initialized_(false), startTick_(0), colorStream_(0) {
+    : initialized_(false), startTick_(0), colorStream_(0),
+      depthStream_(0), frameEndEvent_(0) {
     strcpy(status_, "Kinect not initialized");
 }
 bool KinectNui::Initialize() {
-    // Xbox 360 NUI requires both subsystem flags and a hardware-thread
-    // selector. Use the XDK's default NUI worker thread, as in its samples.
+    // The Xbox 360 XDK samples create a frame-end event before initializing
+    // NUI, then register it so the Natural Input worker can signal completed
+    // sensor processing.
+    frameEndEvent_ = CreateEvent(NULL, FALSE, FALSE, "NuiFrameEndEvent");
+    if (!frameEndEvent_) {
+        strcpy(status_, "CreateEvent failed for NUI");
+        return false;
+    }
+
+    // Kinect skeleton tracking is depth-driven. Initialize the depth/player
+    // index subsystem as well as color and skeleton, matching the XDK samples.
     const DWORD nuiFlags =
         NUI_INITIALIZE_FLAG_USES_COLOR |
-        NUI_INITIALIZE_FLAG_USES_SKELETON;
+        NUI_INITIALIZE_FLAG_USES_SKELETON |
+        NUI_INITIALIZE_FLAG_USES_DEPTH_AND_PLAYER_INDEX;
     HRESULT hr = NuiInitialize(nuiFlags, NUI_INITIALIZE_DEFAULT_HARDWARE_THREAD);
     if (FAILED(hr)) {
         sprintf(status_, "NuiInitialize failed: 0x%08lx", (unsigned long)hr);
+        CloseHandle(frameEndEvent_);
+        frameEndEvent_ = 0;
         return false;
     }
+
+    hr = NuiSetFrameEndEvent(frameEndEvent_, 0);
+    if (FAILED(hr)) {
+        sprintf(status_, "NuiSetFrameEndEvent failed: 0x%08lx", (unsigned long)hr);
+        NuiShutdown();
+        CloseHandle(frameEndEvent_);
+        frameEndEvent_ = 0;
+        return false;
+    }
+
     hr = NuiSkeletonTrackingEnable(0, 0);
     if (FAILED(hr)) {
         sprintf(status_, "Skeleton tracking failed: 0x%08lx", (unsigned long)hr);
         NuiShutdown();
+        CloseHandle(frameEndEvent_);
+        frameEndEvent_ = 0;
         return false;
     }
+
     hr = NuiImageStreamOpen(NUI_IMAGE_TYPE_COLOR,
                            NUI_IMAGE_RESOLUTION_640x480,
                            0, 2, 0, &colorStream_);
@@ -34,11 +60,29 @@ bool KinectNui::Initialize() {
         sprintf(status_, "Color stream failed: 0x%08lx", (unsigned long)hr);
         NuiSkeletonTrackingDisable();
         NuiShutdown();
+        CloseHandle(frameEndEvent_);
+        frameEndEvent_ = 0;
         return false;
     }
+
+    // Open the depth/player-index stream too. The Kinect skeleton engine uses
+    // depth data even though this app only displays the RGB camera and joints.
+    hr = NuiImageStreamOpen(NUI_IMAGE_TYPE_DEPTH_AND_PLAYER_INDEX,
+                           NUI_IMAGE_RESOLUTION_320x240,
+                           0, 2, 0, &depthStream_);
+    if (FAILED(hr)) {
+        sprintf(status_, "Depth stream failed: 0x%08lx", (unsigned long)hr);
+        NuiSkeletonTrackingDisable();
+        NuiShutdown();
+        colorStream_ = 0;
+        CloseHandle(frameEndEvent_);
+        frameEndEvent_ = 0;
+        return false;
+    }
+
     initialized_ = true;
     startTick_ = GetTickCount();
-    strcpy(status_, "Kinect color + skeleton active");
+    strcpy(status_, "Kinect color, depth + skeleton active");
     return true;
 }
 void KinectNui::Shutdown() {
@@ -46,8 +90,13 @@ void KinectNui::Shutdown() {
         NuiSkeletonTrackingDisable();
         NuiShutdown();
     }
+    if (frameEndEvent_) {
+        CloseHandle(frameEndEvent_);
+        frameEndEvent_ = 0;
+    }
     initialized_ = false;
     colorStream_ = 0;
+    depthStream_ = 0;
 }
 bool KinectNui::Poll(MocapFrame& out) {
     if (!initialized_) return false;
