@@ -4,10 +4,12 @@ on:
   push:
     paths:
       - "minecraft-fabric/**"
+      - "tools/windows_receiver.py"
       - ".github/workflows/minecraft-fabric-build.yml"
   pull_request:
     paths:
       - "minecraft-fabric/**"
+      - "tools/windows_receiver.py"
   workflow_dispatch:
 
 jobs:
@@ -28,5 +30,6 @@ jobs:
       - name: Upload mod jar
         uses: actions/upload-artifact@v4
         with:
-          name: x360-mocap-fabric-1.20.1
-          path: minecraft-fabric/build/libs/*.jar
+          name: x360-mocap-fabric-1.20.1-geckolib
+          path: minecraft-fabric/build/libs/x360-mocap-1.1.0.jar
+          if-no-files-found: error
