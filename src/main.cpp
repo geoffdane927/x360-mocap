@@ -4,6 +4,7 @@
 #include <xtl.h>
 #include <stdio.h>
 #include <string.h>
+#include <errno.h>
 
 static Recorder g_recorder;
 static Playback g_playback;
@@ -24,8 +25,11 @@ static bool FileExists(const char* path) {
     fclose(f);
     return true;
 }
+
 static bool LoadTake(unsigned int index) {
-    char path[80];
+    char path[96];
+    sprintf(path, "game:\\Mocap\\TAKE%03u.MOC", index);
+    if (g_playbackTake.Load(path)) return true;
     sprintf(path, "Hdd1:\\Mocap\\TAKE%03u.MOC", index);
     if (g_playbackTake.Load(path)) return true;
     sprintf(path, "Usb0:\\Mocap\\TAKE%03u.MOC", index);
@@ -33,18 +37,26 @@ static bool LoadTake(unsigned int index) {
     sprintf(path, "Usb1:\\Mocap\\TAKE%03u.MOC", index);
     return g_playbackTake.Load(path);
 }
+
 static void ScanTakes() {
-    char path[80];
+    char path[96];
     g_takeCount = 0;
-    for (unsigned int i=0; i<1000; ++i) {
-        sprintf(path, "Hdd1:\\Mocap\\TAKE%03u.MOC", i);
-        if (!FileExists(path)) {
-            sprintf(path, "Usb0:\\Mocap\\TAKE%03u.MOC", i);
-            if (!FileExists(path)) {
-                sprintf(path, "Usb1:\\Mocap\\TAKE%03u.MOC", i);
-                if (!FileExists(path)) break;
-            }
+    for (unsigned int i = 0; i < 1000; ++i) {
+        sprintf(path, "game:\\Mocap\\TAKE%03u.MOC", i);
+        bool found = FileExists(path);
+        if (!found) {
+            sprintf(path, "Hdd1:\\Mocap\\TAKE%03u.MOC", i);
+            found = FileExists(path);
         }
+        if (!found) {
+            sprintf(path, "Usb0:\\Mocap\\TAKE%03u.MOC", i);
+            found = FileExists(path);
+        }
+        if (!found) {
+            sprintf(path, "Usb1:\\Mocap\\TAKE%03u.MOC", i);
+            found = FileExists(path);
+        }
+        if (!found) break;
         ++g_takeCount;
     }
     g_takeNumber = g_takeCount;
@@ -53,58 +65,80 @@ static void ScanTakes() {
         LoadTake(g_selectedTake);
     }
 }
-static bool EnsureMocapDirectory(const char* path) {
-    if (CreateDirectoryA(path, 0)) return true;
-    return GetLastError() == ERROR_ALREADY_EXISTS;
+
+static bool EnsureMocapDirectory(const char* path, DWORD* errorCode) {
+    if (CreateDirectoryA(path, 0)) {
+        if (errorCode) *errorCode = ERROR_SUCCESS;
+        return true;
+    }
+    DWORD error = GetLastError();
+    if (errorCode) *errorCode = error;
+    return error == ERROR_ALREADY_EXISTS;
 }
+
 static bool SaveTake() {
-    char path[96];
+    char path[112];
+    DWORD gameError = ERROR_SUCCESS, hddError = ERROR_SUCCESS;
+    DWORD usb0Error = ERROR_SUCCESS, usb1Error = ERROR_SUCCESS;
+    int fileError = 0;
     if (!g_recorder.IsRecording()) {
         strcpy(g_status, "Not recording");
         return false;
     }
     if (!g_recorder.Take().Count()) {
-        // StopAndSave also stops recording, so do not call it until a
-        // captured skeleton sample is present.
-        g_recorder.StopAndSave("Hdd1:\\Mocap\\EMPTY.MOC");
-        strcpy(g_status, "SAVE FAILED - no tracked frames were captured");
+        g_recorder.StopAndSave("game:\\Mocap\\EMPTY.MOC");
+        strcpy(g_status, "SAVE FAILED - no tracked 3D frames captured");
         return false;
     }
 
-    // Stop once, then retain the in-memory take while trying each mounted
-    // writable storage device. A failed HDD open must not discard the take.
-    sprintf(path, "Hdd1:\\Mocap\\TAKE%03u.MOC", g_takeNumber);
-    bool hddDirectory = EnsureMocapDirectory("Hdd1:\\Mocap");
-    bool hddSaved = g_recorder.StopAndSave(path); // Always stop, even if the directory could not be created.
-    if (hddDirectory && hddSaved) {
-        sprintf(g_status, "Saved to HDD: TAKE%03u.MOC", g_takeNumber);
+    // game:\ is the Xbox 360 alias for the directory containing the
+    // currently running XEX. Keep takes beside the app, independent of whether
+    // an HDD or USB device is mounted.
+    sprintf(path, "game:\\Mocap\\TAKE%03u.MOC", g_takeNumber);
+    bool gameDirectory = EnsureMocapDirectory("game:\\Mocap", &gameError);
+    bool stoppedAndSaved = g_recorder.StopAndSave(path);
+    if (gameDirectory && stoppedAndSaved) {
+        sprintf(g_status, "Saved beside XEX: Mocap/TAKE%03u.MOC", g_takeNumber);
         ScanTakes();
         return true;
     }
+    fileError = errno;
 
-    // StopAndSave() turns recording off even when fopen fails. The Take
-    // remains in memory, so Save() can safely retry on USB.
-    sprintf(path, "Usb0:\\Mocap\\TAKE%03u.MOC", g_takeNumber);
-    bool usbDirectory = EnsureMocapDirectory("Usb0:\\Mocap");
-    if (usbDirectory && g_recorder.Take().Save(path)) {
-        sprintf(g_status, "Saved to USB: TAKE%03u.MOC", g_takeNumber);
+    // StopAndSave always stops recording; its take remains in memory if the
+    // write failed, so each subsequent device can be attempted safely.
+    sprintf(path, "Hdd1:\\Mocap\\TAKE%03u.MOC", g_takeNumber);
+    bool hddDirectory = EnsureMocapDirectory("Hdd1:\\Mocap", &hddError);
+    if (hddDirectory && g_recorder.Take().Save(path)) {
+        sprintf(g_status, "Saved to Hdd1: TAKE%03u.MOC", g_takeNumber);
         ScanTakes();
         return true;
     }
+    if (hddDirectory) fileError = errno;
+
+    sprintf(path, "Usb0:\\Mocap\\TAKE%03u.MOC", g_takeNumber);
+    bool usb0Directory = EnsureMocapDirectory("Usb0:\\Mocap", &usb0Error);
+    if (usb0Directory && g_recorder.Take().Save(path)) {
+        sprintf(g_status, "Saved to Usb0: TAKE%03u.MOC", g_takeNumber);
+        ScanTakes();
+        return true;
+    }
+    if (usb0Directory) fileError = errno;
 
     sprintf(path, "Usb1:\\Mocap\\TAKE%03u.MOC", g_takeNumber);
-    bool usb1Directory = EnsureMocapDirectory("Usb1:\\Mocap");
+    bool usb1Directory = EnsureMocapDirectory("Usb1:\\Mocap", &usb1Error);
     if (usb1Directory && g_recorder.Take().Save(path)) {
-        sprintf(g_status, "Saved to USB1: TAKE%03u.MOC", g_takeNumber);
+        sprintf(g_status, "Saved to Usb1: TAKE%03u.MOC", g_takeNumber);
         ScanTakes();
         return true;
     }
+    if (usb1Directory) fileError = errno;
 
-    sprintf(g_status, "SAVE FAILED (HDD dir:%s USB0 dir:%s USB1 dir:%s)",
-        hddDirectory ? "OK" : "NO", usbDirectory ? "OK" : "NO",
-        usb1Directory ? "OK" : "NO");
+    sprintf(g_status, "SAVE FAIL G:%lu H:%lu U0:%lu U1:%lu F:%d",
+        (unsigned long)gameError, (unsigned long)hddError,
+        (unsigned long)usb0Error, (unsigned long)usb1Error, fileError);
     return false;
 }
+
 static void SelectTake(int direction) {
     if (!g_takeCount) return;
     if (direction < 0) g_selectedTake = g_selectedTake ? g_selectedTake - 1 : g_takeCount - 1;
@@ -148,7 +182,7 @@ void __cdecl main() {
             if (!g_recorder.IsRecording()) {
                 g_playback.Stop();
                 g_recorder.Start();
-                strcpy(g_status, "RECORDING - press A again to stop and save");
+                strcpy(g_status, "RECORDING 3D XYZ - press A to stop/save");
             } else {
                 SaveTake();
             }
@@ -157,7 +191,7 @@ void __cdecl main() {
             if (g_playback.IsPlaying()) g_playback.Stop();
             else if (g_playbackTake.Count()) {
                 g_playback.Start(&g_playbackTake);
-                strcpy(g_status, "Playing selected take");
+                strcpy(g_status, "Playing selected 3D take");
             } else strcpy(g_status, "No saved takes - record one with A");
         }
         if (bDown && !g_previousB) {
@@ -167,8 +201,8 @@ void __cdecl main() {
         if (leftDown && !g_previousLeft) SelectTake(-1);
         if (rightDown && !g_previousRight) SelectTake(1);
 
-        g_previousA=aDown; g_previousX=xDown; g_previousB=bDown;
-        g_previousLeft=leftDown; g_previousRight=rightDown;
+        g_previousA = aDown; g_previousX = xDown; g_previousB = bDown;
+        g_previousLeft = leftDown; g_previousRight = rightDown;
 
         MocapFrame sample;
         if (g_kinect.Poll(sample)) {
@@ -176,16 +210,16 @@ void __cdecl main() {
             g_hasLiveFrame = true;
             g_recorder.Push(sample);
         }
-        if (g_kinect.PollColor(g_cameraPixels, 640*4))
-            g_ui.UpdateCamera(g_cameraPixels, 640*4);
+        if (g_kinect.PollColor(g_cameraPixels, 640 * 4))
+            g_ui.UpdateCamera(g_cameraPixels, 640 * 4);
 
         const unsigned int now = GetTickCount();
-        g_playback.Update(now-lastTick);
-        lastTick=now;
+        g_playback.Update(now - lastTick);
+        lastTick = now;
         const MocapFrame* playbackFrame = g_playback.Current();
-        g_ui.Render(g_status,g_recorder.IsRecording(),g_playback.IsPlaying(),
-                    g_hasLiveFrame,&g_liveFrame,playbackFrame,g_selectedTake,
-                    g_takeCount,g_playbackTake.Count());
+        g_ui.Render(g_status, g_recorder.IsRecording(), g_playback.IsPlaying(),
+                    g_hasLiveFrame, &g_liveFrame, playbackFrame, g_selectedTake,
+                    g_takeCount, g_playbackTake.Count());
         Sleep(1);
     }
     g_playback.Stop();
