@@ -171,12 +171,17 @@ void __cdecl main() {
         g_ui.Shutdown();
         return;
     }
+    // Draw a visible boot screen before touching the Kinect runtime. If
+    // sensor initialization is slow or fails, the user still sees diagnostics.
+    strcpy(g_status, "Initializing Kinect sensor...");
+    g_ui.Render(g_status, "Starting UDP stream...", false, false,
+                false, &g_liveFrame, 0, 0, 0, 0);
+    g_streamer.Start();
     if (!g_kinect.Initialize()) {
         sprintf(g_status, "%s", g_kinect.Status());
     } else {
         strcpy(g_status, "Ready - A records, X plays a selected take");
     }
-    g_streamer.Start();
     ScanTakes();
 
     DWORD lastTick = GetTickCount();
