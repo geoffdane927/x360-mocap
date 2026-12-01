@@ -8,6 +8,13 @@ group = project.maven_group
 
 base { archivesName = project.archives_base_name }
 
+// The mixin config names this refmap; configure Loom to generate that exact file.
+loom {
+    mixin {
+        defaultRefmapName = "x360mocap-refmap.json"
+    }
+}
+
 repositories {
     mavenCentral()
     maven {
