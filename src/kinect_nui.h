@@ -14,5 +14,7 @@ private:
     bool initialized_;
     unsigned int startTick_;
     HANDLE colorStream_;
+    HANDLE depthStream_;
+    HANDLE frameEndEvent_;
     char status_[96];
 };
