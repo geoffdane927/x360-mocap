@@ -14,10 +14,9 @@ Every player who should see the Kinect animation needs:
 - Minecraft 1.20.1
 - Fabric Loader
 - Fabric API 0.92.2+1.20.1
-- GeckoLib Fabric 1.20.1 version 4.7.4
-- `x360-mocap-1.1.0.jar`
+- `x360-mocap-1.1.0.jar` (GeckoLib 4.7.4 is bundled inside this mod)
 
-Install all jars in the Minecraft `mods` folder. No K key or movement-control mode is used. Normal Minecraft movement remains entirely keyboard/controller driven.
+Install the companion jar and Fabric API in the Minecraft `mods` folder. You do not need to download GeckoLib separately; it is bundled as a nested mod dependency. No K key or movement-control mode is used. Normal Minecraft movement remains entirely keyboard/controller driven.
 
 ## Run
 
