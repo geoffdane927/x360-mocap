@@ -34,11 +34,11 @@ if not exist "%OBJDIR%" mkdir "%OBJDIR%"
 if not exist "%BINDIR%" mkdir "%BINDIR%"
 
 echo [1/4] Compiling Xenon shaders with XDK fxc...
-"%XBIN%\fxc.exe" /nologo /T xvs_3_0 /E main /Fh "%OBJDIR%\color_vs.h" /Vn g_colorVS "%ROOT%src\color_vs.hlsl"
+"%XBIN%\fxc.exe" /nologo /T vs_3_0 /E main /Fh "%OBJDIR%\color_vs.h" /Vn g_colorVS "%ROOT%src\color_vs.hlsl"
 if errorlevel 1 goto :fail
-"%XBIN%\fxc.exe" /nologo /T xps_3_0 /E main /Fh "%OBJDIR%\color_ps.h" /Vn g_colorPS "%ROOT%src\color_ps.hlsl"
+"%XBIN%\fxc.exe" /nologo /T ps_3_0 /E main /Fh "%OBJDIR%\color_ps.h" /Vn g_colorPS "%ROOT%src\color_ps.hlsl"
 if errorlevel 1 goto :fail
-"%XBIN%\fxc.exe" /nologo /T xps_3_0 /E main /Fh "%OBJDIR%\texture_ps.h" /Vn g_texturePS "%ROOT%src\texture_ps.hlsl"
+"%XBIN%\fxc.exe" /nologo /T ps_3_0 /E main /Fh "%OBJDIR%\texture_ps.h" /Vn g_texturePS "%ROOT%src\texture_ps.hlsl"
 if errorlevel 1 goto :fail
 
 set "OBJS="
