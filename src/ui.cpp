@@ -1,5 +1,8 @@
 #include "ui.h"
 #include "font8x8.h"
+#include "color_vs.h"
+#include "color_ps.h"
+#include "texture_ps.h"
 #include <stdio.h>
 #include <string.h>
 #include <math.h>
@@ -64,21 +67,6 @@ MocapUI::MocapUI() : d3d_(0),device_(0),cameraTexture_(0),fontTexture_(0),
     vertexShader_(0),colorShader_(0),textureShader_(0),vertexDecl_(0),
     vertexBuffer_(0),cameraReady_(false) {}
 
-bool MocapUI::CompileShader(const char* src,const char* profile,void** output) {
-    ID3DXBuffer* code=0; ID3DXBuffer* errors=0;
-    HRESULT hr=D3DXCompileShader(src,(UINT)strlen(src),0,0,"main",profile,0,&code,&errors,0);
-    if(FAILED(hr)) {
-        if(errors) { OutputDebugStringA((const char*)errors->GetBufferPointer()); errors->Release(); }
-        return false;
-    }
-    if(errors) errors->Release();
-    if(profile[0]=='v' || (profile[0]=='x' && profile[1]=='v'))
-        hr=device_->CreateVertexShader((DWORD*)code->GetBufferPointer(),(IDirect3DVertexShader9**)output);
-    else
-        hr=device_->CreatePixelShader((DWORD*)code->GetBufferPointer(),(IDirect3DPixelShader9**)output);
-    code->Release();
-    return SUCCEEDED(hr);
-}
 bool MocapUI::BuildFontTexture() {
     HRESULT hr=device_->CreateTexture(128,48,1,0,D3DFMT_LIN_A8R8G8B8,
                                       D3DPOOL_DEFAULT,&fontTexture_,0);
@@ -124,9 +112,6 @@ bool MocapUI::Initialize() {
     if(s_backBufferHeight>720) s_backBufferHeight=720;
     pp.BackBufferWidth=s_backBufferWidth; pp.BackBufferHeight=s_backBufferHeight;
     pp.BackBufferFormat=D3DFMT_X8R8G8B8; pp.BackBufferCount=1;
-    pp.Windowed=FALSE;
-    pp.FullScreen_RefreshRateInHz=60;
-    pp.hDeviceWindow=NULL;
     pp.MultiSampleType=D3DMULTISAMPLE_NONE;
     pp.EnableAutoDepthStencil=TRUE;
     pp.AutoDepthStencilFormat=D3DFMT_D24S8;
@@ -187,19 +172,33 @@ bool MocapUI::Initialize() {
         D3DUSAGE_WRITEONLY,0,D3DPOOL_DEFAULT,&vertexBuffer_,0);
     if(FAILED(hr)) { OutputDebugStringA("[x360-mocap] CreateVertexBuffer failed\\r\\n"); Shutdown(); return false; }
 
-    static const char* vs=
-        "struct VI{float4 p:POSITION;float4 c:COLOR0;float2 t:TEXCOORD0;}"
-        "struct VO{float4 p:POSITION;float4 c:COLOR0;float2 t:TEXCOORD0;}"
-        "VO main(VI i){VO o;o.p=i.p;o.c=i.c;o.t=i.t;return o;}";
-    static const char* psColor="float4 main(float4 c:COLOR0):COLOR{return c;}";
-    static const char* psTexture="sampler s0:register(s0);float4 main(float4 c:COLOR0,float2 t:TEXCOORD0):COLOR{return tex2D(s0,t)*c;}";
-    OutputDebugStringA("[x360-mocap] UI init: compiling vertex shader\r\n");
-    if(!CompileShader(vs,"xvs_3_0",(void**)&vertexShader_)) { OutputDebugStringA("[x360-mocap] Vertex shader compile/create failed\\r\\n"); Shutdown(); return false; }
-    OutputDebugStringA("[x360-mocap] UI init: compiling color pixel shader\r\n");
-    if(!CompileShader(psColor,"xps_3_0",(void**)&colorShader_)) { OutputDebugStringA("[x360-mocap] Color pixel shader compile/create failed\\r\\n"); Shutdown(); return false; }
-    OutputDebugStringA("[x360-mocap] UI init: compiling optional texture shader\r\n");
-    if(!CompileShader(psTexture,"xps_3_0",(void**)&textureShader_))
+    // Shader microcode is compiled offline by the XDK fxc.exe pre-build
+    // step. Xenon does not provide a dependable runtime HLSL compiler.
+    OutputDebugStringA("[x360-mocap] UI init: creating precompiled shaders\\r\\n");
+    hr=device_->CreateVertexShader((const DWORD*)g_colorVS,
+                                   (IDirect3DVertexShader9**)&vertexShader_);
+    if(FAILED(hr)) {
+        char message[96];
+        sprintf(message,"[x360-mocap] CreateVertexShader failed: 0x%08lx\\r\\n",(unsigned long)hr);
+        OutputDebugStringA(message);
+        Shutdown();
+        return false;
+    }
+    hr=device_->CreatePixelShader((const DWORD*)g_colorPS,
+                                  (IDirect3DPixelShader9**)&colorShader_);
+    if(FAILED(hr)) {
+        char message[96];
+        sprintf(message,"[x360-mocap] CreatePixelShader failed: 0x%08lx\\r\\n",(unsigned long)hr);
+        OutputDebugStringA(message);
+        Shutdown();
+        return false;
+    }
+    hr=device_->CreatePixelShader((const DWORD*)g_texturePS,
+                                  (IDirect3DPixelShader9**)&textureShader_);
+    if(FAILED(hr)) {
+        textureShader_=0;
         OutputDebugStringA("[x360-mocap] Optional texture shader unavailable; camera panel disabled\\r\\n");
+    }
 
     // Xenon requires linear-layout textures for CPU-written image data.
     hr=device_->CreateTexture(640,480,1,0,D3DFMT_LIN_A8R8G8B8,
