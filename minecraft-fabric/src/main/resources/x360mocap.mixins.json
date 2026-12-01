@@ -2,6 +2,7 @@
   "required": true,
   "package": "dev.x360mocap.fabric.mixin",
   "compatibilityLevel": "JAVA_17",
+  "refmap": "x360mocap-refmap.json",
   "client": ["PlayerEntityModelMixin"],
   "injectors": { "defaultRequire": 1 }
 }
