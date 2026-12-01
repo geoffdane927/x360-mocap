@@ -33,7 +33,7 @@ The Fabric mod listens on 127.0.0.1:27961. It does not replace the receiver GUI:
 ## Controls and limitations
 
 - **K** toggles Kinect-driven movement.
-- Raise alternating knees to walk forward; normal mouse/keyboard look direction still determines the Minecraft forward direction.
+- Raise alternating knees to walk forward; shift your hips left/right from the position captured when you press K to strafe. Normal mouse/keyboard look direction still determines forward direction.
 - Body pose updates are sent at up to 20 Hz and expire after 1.5 seconds without packets.
 - Skeleton animation uses the vanilla player model, so skins, armor layers and held items remain vanilla-rendered.
 - The initial movement mapping is deliberately conservative. Jumping, crouching, strafing, calibration and configurable mapping are planned follow-up improvements.
