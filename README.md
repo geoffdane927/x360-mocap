@@ -1,30 +1,28 @@
 # x360-mocap
 
-Native Xbox 360 Kinect motion-capture recorder and skeleton viewer.
+Native Xbox 360 Kinect v1 motion-capture recorder, live monitor, and skeleton playback viewer.
 
-## Controls
-- **A**: Start recording / stop and save.
-- **D-pad left/right**: Select a saved take.
-- **A** while a take is selected: Play / pause.
-- **B**: Return to live skeleton view.
-- **Back**: Toggle camera/skeleton layout.
+## Interface
 
-## Build target
-This is an Xbox 360 XDK title. It is not a Windows Kinect SDK application. Build with an XDK installation that provides the Xbox 360 platform, NUI headers/libraries, and Direct3D 9.
+The 1280x720 D3D9 interface displays the Kinect RGB camera feed on the left and a tracked 20-joint skeleton on the right. The lower status bar shows recording/playback state, selected take, and recorded frame count.
 
-The NUI link set for Xbox 360 samples includes `nuiapi`, `nuihandles`, and `st`. The project must be built with the Xbox 360 platform and the matching XDK toolset.
+## Controller
 
-## Capture format
-Takes are written to `Hdd1:\\Mocap\\TAKE000.MOC` (with a USB fallback) using a versioned binary format. A take stores timestamps and all tracked joint positions; it does not store a video file.
+- **A** — Start recording; press A again to stop and save.
+- **D-pad left/right** — Select a saved take.
+- **X** — Play the selected take; press again to stop playback.
+- **B** — Stop playback and return to live tracking.
 
-## Current implementation status
-- Recording state machine and A-button edge detection.
-- Versioned take serialization and playback cursor.
-- Live skeleton data acquisition and timestamped recording.
-- Kinect NUI initialization and skeleton polling.
-- Camera panel currently reports stream status; RGB texture acquisition/display is isolated as the next hardware integration step because the Xbox 360 XDK's NUI image-frame interface differs between XDK drops. No fake camera image is generated.
+## Storage
 
-See [docs/XDK_INTEGRATION.md](docs/XDK_INTEGRATION.md) before building.
+The application scans `Hdd1:\\Mocap\\TAKE000.MOC` onward, then checks `Usb0:\\Mocap\\TAKE000.MOC` as a fallback. New recordings are saved to HDD first and USB if HDD writing fails. The binary `.MOC` file contains timestamped 20-joint skeleton frames; it does not contain recorded camera video.
 
+## Build
 
-**Important:** this repository is currently a capture/backend foundation. It is not yet the complete visual mocap application requested: a D3D9/XUI screen, live RGB image stream, on-screen skeleton renderer, take browser, and user-accessible playback controls still need to be implemented and tested on an Xbox 360 with the matching XDK.
+This is an Xbox 360 XDK title, not a Windows Kinect SDK application. Compile the source files in `src/` with the Xbox 360 XDK toolchain. Required headers/libraries are the XDK NUI API, Xbox 360 XInput, D3D9, and D3DX9 font support. The NUI code uses `NuiInitialize`, `NuiImageStreamOpen`, `NuiImageStreamGetNextFrame`, `NuiImageStreamReleaseFrame`, `NuiSkeletonTrackingEnable`, and `NuiSkeletonGetNextFrame`.
+
+See [docs/XDK_INTEGRATION.md](docs/XDK_INTEGRATION.md).
+
+## Implementation / verification
+
+The repository now contains the D3D9 two-panel interface, RGB stream upload, live skeleton drawing, controller navigation, take scanning/loading, playback rendering, and save workflow. **It has not yet been compiled with an Xbox 360 XDK or tested on a physical console/Kinect.** The exact XDK drop matters for NUI header/library and D3DX compatibility; a successful GitHub commit is not a hardware build test.
