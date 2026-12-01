@@ -48,23 +48,56 @@ static void ScanTakes() {
         LoadTake(g_selectedTake);
     }
 }
+static bool EnsureMocapDirectory(const char* path) {
+    if (CreateDirectoryA(path, 0)) return true;
+    return GetLastError() == ERROR_ALREADY_EXISTS;
+}
 static bool SaveTake() {
-    char path[80];
-    CreateDirectoryA("Hdd1:\\Mocap", 0);
-    CreateDirectoryA("Usb0:\\Mocap", 0);
-    sprintf(path, "Hdd1:\\Mocap\\TAKE%03u.MOC", g_takeNumber);
-    if (g_recorder.StopAndSave(path)) {
-        sprintf(g_status, "Saved %s", path);
-    } else {
-        sprintf(path, "Usb0:\\Mocap\\TAKE%03u.MOC", g_takeNumber);
-        if (!g_recorder.Take().Count() || !g_recorder.Take().Save(path)) {
-            strcpy(g_status, "SAVE FAILED - check HDD/USB storage");
-            return false;
-        }
-        sprintf(g_status, "Saved %s", path);
+    char path[96];
+    if (!g_recorder.IsRecording()) {
+        strcpy(g_status, "Not recording");
+        return false;
     }
-    ScanTakes();
-    return true;
+    if (!g_recorder.Take().Count()) {
+        // StopAndSave also stops recording, so do not call it until a
+        // captured skeleton sample is present.
+        g_recorder.StopAndSave("Hdd1:\\Mocap\\EMPTY.MOC");
+        strcpy(g_status, "SAVE FAILED - no tracked frames were captured");
+        return false;
+    }
+
+    // Stop once, then retain the in-memory take while trying each mounted
+    // writable storage device. A failed HDD open must not discard the take.
+    sprintf(path, "Hdd1:\\Mocap\\TAKE%03u.MOC", g_takeNumber);
+    bool hddDirectory = EnsureMocapDirectory("Hdd1:\\Mocap");
+    if (hddDirectory && g_recorder.StopAndSave(path)) {
+        sprintf(g_status, "Saved to HDD: TAKE%03u.MOC", g_takeNumber);
+        ScanTakes();
+        return true;
+    }
+
+    // StopAndSave() turns recording off even when fopen fails. The Take
+    // remains in memory, so Save() can safely retry on USB.
+    sprintf(path, "Usb0:\\Mocap\\TAKE%03u.MOC", g_takeNumber);
+    bool usbDirectory = EnsureMocapDirectory("Usb0:\\Mocap");
+    if (usbDirectory && g_recorder.Take().Save(path)) {
+        sprintf(g_status, "Saved to USB: TAKE%03u.MOC", g_takeNumber);
+        ScanTakes();
+        return true;
+    }
+
+    sprintf(path, "Usb1:\\Mocap\\TAKE%03u.MOC", g_takeNumber);
+    bool usb1Directory = EnsureMocapDirectory("Usb1:\\Mocap");
+    if (usb1Directory && g_recorder.Take().Save(path)) {
+        sprintf(g_status, "Saved to USB1: TAKE%03u.MOC", g_takeNumber);
+        ScanTakes();
+        return true;
+    }
+
+    sprintf(g_status, "SAVE FAILED (HDD dir:%s USB0 dir:%s USB1 dir:%s)",
+        hddDirectory ? "OK" : "NO", usbDirectory ? "OK" : "NO",
+        usb1Directory ? "OK" : "NO");
+    return false;
 }
 static void SelectTake(int direction) {
     if (!g_takeCount) return;
