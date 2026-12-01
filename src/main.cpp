@@ -29,6 +29,8 @@ static bool LoadTake(unsigned int index) {
     sprintf(path, "Hdd1:\\Mocap\\TAKE%03u.MOC", index);
     if (g_playbackTake.Load(path)) return true;
     sprintf(path, "Usb0:\\Mocap\\TAKE%03u.MOC", index);
+    if (g_playbackTake.Load(path)) return true;
+    sprintf(path, "Usb1:\\Mocap\\TAKE%03u.MOC", index);
     return g_playbackTake.Load(path);
 }
 static void ScanTakes() {
@@ -38,7 +40,10 @@ static void ScanTakes() {
         sprintf(path, "Hdd1:\\Mocap\\TAKE%03u.MOC", i);
         if (!FileExists(path)) {
             sprintf(path, "Usb0:\\Mocap\\TAKE%03u.MOC", i);
-            if (!FileExists(path)) break;
+            if (!FileExists(path)) {
+                sprintf(path, "Usb1:\\Mocap\\TAKE%03u.MOC", i);
+                if (!FileExists(path)) break;
+            }
         }
         ++g_takeCount;
     }
