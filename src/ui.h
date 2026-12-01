@@ -10,7 +10,7 @@ public:
     bool Initialize();
     void Shutdown();
     bool UpdateCamera(const BYTE* pixels, unsigned int pitch);
-    void Render(const char* status, bool recording, bool playing,
+    void Render(const char* status, const char* streamStatus, bool recording, bool playing,
                 bool hasLiveSkeleton, const MocapFrame* liveFrame,
                 const MocapFrame* playbackFrame, unsigned int takeIndex,
                 unsigned int takeCount, unsigned int frameCount);
