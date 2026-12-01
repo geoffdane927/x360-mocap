@@ -9,7 +9,6 @@ import net.minecraft.client.util.InputUtil;
 import net.minecraft.network.PacketByteBuf;
 import net.minecraft.network.PacketByteBufs;
 import net.minecraft.text.Text;
-import net.minecraft.util.Uuids;
 import org.lwjgl.glfw.GLFW;
 
 import java.io.IOException;
