@@ -132,8 +132,8 @@ bool MocapUI::Initialize() {
         D3DUSAGE_WRITEONLY,0,D3DPOOL_DEFAULT,&vertexBuffer_,0))) return false;
 
     static const char* vs=
-        "struct VI{float4 p:POSITION;float4 c:COLOR0;float2 t:TEXCOORD0;};"
-        "struct VO{float4 p:POSITION;float4 c:COLOR0;float2 t:TEXCOORD0;};"
+        "struct VI{float4 p:POSITION;float4 c:COLOR0;float2 t:TEXCOORD0;}"
+        "struct VO{float4 p:POSITION;float4 c:COLOR0;float2 t:TEXCOORD0;}"
         "VO main(VI i){VO o;o.p=i.p;o.c=i.c;o.t=i.t;return o;}";
     static const char* psColor="float4 main(float4 c:COLOR0):COLOR{return c;}";
     static const char* psTexture="sampler s0:register(s0);float4 main(float4 c:COLOR0,float2 t:TEXCOORD0):COLOR{return tex2D(s0,t)*c;}";
@@ -194,8 +194,11 @@ void MocapUI::DrawSkeleton(const MocapFrame* frame,float x,float y,float w,float
     float px[MOCAP_JOINT_COUNT],py[MOCAP_JOINT_COUNT];
     for(unsigned int i=0;i<MOCAP_JOINT_COUNT;++i) {
         const JointSample& j=frame->joints[i];
-        px[i]=x+w*0.5f+j.x*w*0.48f;
-        py[i]=y+h*0.78f-j.y*h*0.45f;
+        // The panel is a 2D projection of the captured 3D points. Z affects
+        // perspective scale, so depth is not thrown away in the live view.
+        float perspective = 1.0f / (1.0f + j.z * 0.10f);
+        px[i]=x+w*0.5f+j.x*w*0.48f*perspective;
+        py[i]=y+h*0.78f-j.y*h*0.45f*perspective;
     }
     for(int b=0;b<kBoneCount;++b) {
         int a=kBones[b][0],z=kBones[b][1];
@@ -219,7 +222,7 @@ void MocapUI::Render(const char* status,bool recording,bool playing,
     FillRect(24,112,600,430,0xFF172433);
     FillRect(644,112,612,430,0xFF172433);
     Text(44,124,2.0f,0xFFB9D5E8,"CAMERA / RGB 640 X 480");
-    Text(664,124,2.0f,0xFFB9D5E8,"SKELETON / 20 JOINTS");
+    Text(664,124,2.0f,0xFFB9D5E8,"3D SKELETON / XYZ METRES");
     if(cameraReady_&&cameraTexture_) {
         PushQuad(s_imageVerts,s_imageCount,79,158,490,368,0xFFFFFFFF,0,0,1,1);
     } else {
@@ -230,7 +233,7 @@ void MocapUI::Render(const char* status,bool recording,bool playing,
     const MocapFrame* shown=playing?playbackFrame:(hasLiveSkeleton?liveFrame:0);
     DrawSkeleton(shown,660,158,580,368);
     Text(676,496,2.0f,0xFFB9D5E8,
-         playing?"PLAYING SAVED TAKE":(hasLiveSkeleton?"LIVE TRACKING":"NO TRACKED PLAYER"));
+         playing?"PLAYING SAVED 3D TAKE":(hasLiveSkeleton?"LIVE 3D TRACKING":"NO TRACKED PLAYER"));
 
     FillRect(24,558,1232,138,0xFF172433);
     Text(44,572,2.2f,0xFFEAF4FF,status?status:"");
