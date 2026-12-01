@@ -2,11 +2,11 @@
 
 ## NUI device setup
 
-The Xbox 360 XDK's console NUI entry point is different from the desktop Kinect SDK: this project calls `NuiInitialize()` with no flags, then explicitly enables skeleton tracking and opens the color stream. Do not copy the desktop SDK's `NuiInitialize(dwFlags)` call into this target.
+The project initializes the Xbox 360 NUI subsystem with `NuiInitialize(dwFlags)`, requesting color and skeleton support via `NUI_INITIALIZE_FLAG_USES_COLOR | NUI_INITIALIZE_FLAG_USES_SKELETON`. It then explicitly enables skeleton tracking and opens the color stream. These flags are required before opening the corresponding stream.
 - `NuiSkeletonTrackingEnable`
 - `NuiImageStreamOpen(NUI_IMAGE_TYPE_COLOR, NUI_IMAGE_RESOLUTION_640x480, ...)`
 
-The game loop polls `NuiSkeletonGetNextFrame` and `NuiImageStreamGetNextFrame`. The XDK declaration returns the image frame through a `const NUI_IMAGE_FRAME**`, so the caller must keep a pointer to the returned frame and pass that same pointer to `NuiImageStreamReleaseFrame`. Every acquired image frame is locked, copied to a CPU staging buffer, unlocked, and released with `NuiImageStreamReleaseFrame`. The NUI texture's `LockRect` data uses the `{ Pitch, size, pBits }` layout; the project provides that compatibility structure because some Xbox XDK header sets omit the desktop SDK's `NUI_LOCKED_RECT` typedef. The D3D9 renderer uploads that buffer to a 640x480 linear-layout texture. This is a live preview only; the .MOC take stores skeleton data, not video.
+The game loop polls `NuiSkeletonGetNextFrame` and `NuiImageStreamGetNextFrame`. The XDK declaration returns the image frame through a `const NUI_IMAGE_FRAME**`, so the caller must keep a pointer to the returned frame and pass that same pointer to `NuiImageStreamReleaseFrame`. Every acquired image frame is locked, copied to a CPU staging buffer, unlocked, and released with `NuiImageStreamReleaseFrame`. The NUI texture's `LockRect` call uses the Direct3D `D3DLOCKED_RECT` structure (with `Pitch` and `pBits`); do not substitute a separately declared NUI compatibility structure, because the Xbox texture method requires the exact D3D type. The D3D9 renderer uploads that buffer to a 640x480 linear-layout texture. This is a live preview only; the .MOC take stores skeleton data, not video.
 
 The API call pattern follows the Kinect NUI image-stream model documented in the Microsoft Kinect NUI API references and samples. Use the headers and import libraries shipped with the target Xbox 360 XDK, not Kinect for Windows DLLs.
 
