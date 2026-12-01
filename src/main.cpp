@@ -155,7 +155,7 @@ static void SelectTake(int direction) {
 
 void __cdecl main() {
     if (!g_ui.Initialize()) {
-        OutputDebugStringA("[x360-mocap] D3D9 UI initialization failed; staying resident for diagnostics.\\r\\n");
+        OutputDebugStringA("[x360-mocap] D3D9 UI initialization failed; returning to launcher.\\r\\n");
         // Never trap the user on a black screen if D3D initialization fails.
         // Emit the precise failure to the XDK debugger and return to the
         // launcher/dashboard instead of waiting forever for a controller chord.
