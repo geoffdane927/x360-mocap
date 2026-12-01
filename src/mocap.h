@@ -18,7 +18,6 @@ struct JointSample {
     unsigned char tracked;
     unsigned char pad[3];
 };
-
 struct MocapFrame {
     unsigned int milliseconds;
     unsigned int trackingId;
@@ -37,7 +36,6 @@ public:
 private:
     std::vector<MocapFrame> frames_;
 };
-
 class Recorder {
 public:
     Recorder();
@@ -49,9 +47,10 @@ public:
     const MocapTake& Take() const;
 private:
     bool recording_;
+    bool hasFirstFrame_;
+    unsigned int firstFrameTick_;
     MocapTake take_;
 };
-
 class Playback {
 public:
     Playback();
