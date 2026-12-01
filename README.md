@@ -37,6 +37,12 @@ A Fabric 1.20.1 companion mod is in [minecraft-fabric](minecraft-fabric/README.m
 
 The GitHub Actions workflow builds the mod and publishes a downloadable jar artifact: [Minecraft Fabric build workflow](https://github.com/geoffdane927/x360-mocap/actions/workflows/minecraft-fabric-build.yml). This initial companion implementation is not yet validated in a live Essential multiplayer session; see its README for installation and known limitations.
 
+## Minecraft 1.20.1 Fabric + GeckoLib companion
+
+The companion mod in [minecraft-fabric](minecraft-fabric/README.md) now uses GeckoLib 4.7.4 to render Kinect-driven head, arm and leg movement on the player's normal skin. Kinect no longer controls walking or strafing; normal Minecraft movement is unchanged. The updated receiver forwards the Xbox's UDP 27960 packets to the mod on IPv4 loopback UDP 27961. Every player who should see the animation needs Fabric API, GeckoLib 4.7.4 and the companion mod.
+
+The current implementation replaces the remote player's rendered body only while a fresh Kinect pose is available. Armor, held items, capes and elytra are not yet reproduced by the GeckoLib replacement renderer. See [the Fabric companion README](minecraft-fabric/README.md) for installation and limitations.
+
 ## Visual Studio 2010 build and automatic launch
 
 Open x360-mocap.sln in Visual Studio 2010 with the full Microsoft Xbox 360 XDK and its Visual C++ Xbox 360 platform integration installed. Select **Release | Xbox 360**, then use **Build Solution**.
