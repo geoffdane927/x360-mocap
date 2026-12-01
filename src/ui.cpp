@@ -86,7 +86,7 @@ void MocapUI::DrawSkeleton(const MocapFrame* frame,float x,float y,float w,float
     for (unsigned int i=0;i<MOCAP_JOINT_COUNT;++i) {
         const JointSample& j=frame->joints[i];
         px[i]=x+w*0.5f + j.x*w*0.55f;
-        py[i]=y+h*0.53f - j.y*h*0.55f;
+        py[i]=y+h*0.78f - j.y*h*0.45f;
     }
     for(int b=0;b<kBoneCount;++b) {
         int a=kBones[b][0], z=kBones[b][1];
@@ -138,9 +138,9 @@ void MocapUI::Render(const char* status,bool recording,bool playing,
         char info[160];
         sprintf(info,"TAKE %03u / %03u     FRAMES: %u",takeIndex,takeCount,frameCount);
         Text(44,608,info,0xFF8DA6B8,18);
-        Text(44,654,"A  RECORD / STOP+SAVE     X  PLAY / PAUSE     B  LIVE     D-PAD  SELECT TAKE",
+        Text(44,654,"A  RECORD / STOP+SAVE     X  PLAY / STOP     B  LIVE     D-PAD  SELECT TAKE",
              0xFFEAF4FF,18);
-        Text(44,678,"BACK  TOGGLE CAMERA VIEW",0xFF8DA6B8,16);
+        Text(44,678,"Camera and skeleton are shown together; B returns to live tracking.",0xFF8DA6B8,16);
         device_->EndScene();
     }
     device_->Present(0,0,0,0);
