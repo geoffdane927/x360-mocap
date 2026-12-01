@@ -70,7 +70,8 @@ static bool SaveTake() {
     // writable storage device. A failed HDD open must not discard the take.
     sprintf(path, "Hdd1:\\Mocap\\TAKE%03u.MOC", g_takeNumber);
     bool hddDirectory = EnsureMocapDirectory("Hdd1:\\Mocap");
-    if (hddDirectory && g_recorder.StopAndSave(path)) {
+    bool hddSaved = g_recorder.StopAndSave(path); // Always stop, even if the directory could not be created.
+    if (hddDirectory && hddSaved) {
         sprintf(g_status, "Saved to HDD: TAKE%03u.MOC", g_takeNumber);
         ScanTakes();
         return true;
