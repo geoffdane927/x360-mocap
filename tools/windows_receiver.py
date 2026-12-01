@@ -44,6 +44,7 @@ class MocapReceiver:
         self.latest_lock = threading.Lock()
         self.running = True
         self.frames = 0
+        self.forwarded_frames = 0
         self.last_packet_time = 0.0
         self.source = ""
         self.error = ""
@@ -87,6 +88,7 @@ class MocapReceiver:
             # Forward the validated original datagram to the local Fabric mod.
             try:
                 self.sock.sendto(data, ("127.0.0.1", 27961))
+                self.forwarded_frames += 1
             except OSError:
                 pass
             with self.latest_lock:
@@ -101,11 +103,12 @@ class MocapReceiver:
         with self.latest_lock:
             latest = self.latest
             frames = self.frames
+            forwarded = self.forwarded_frames
             source = self.source
             last_time = self.last_packet_time
         if latest is not None:
             age = time.time() - last_time
-            self.status.config(text=f"Receiving from {source}  |  UDP {PORT}  |  {frames} packets")
+            self.status.config(text=f"Receiving from {source}  |  UDP {PORT}  |  {frames} packets  |  {forwarded} forwarded to Minecraft")
             elapsed, tracking_id, _joints = latest
             self.info.config(text=f"Take time: {elapsed / 1000.0:.2f} s    Tracking ID: {tracking_id}    "
                                   f"{'LIVE' if age < 1.0 else 'STALE'}")
