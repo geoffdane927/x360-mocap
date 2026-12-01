@@ -6,7 +6,7 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.network.PacketByteBuf;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.Identifier;
-import net.minecraft.network.PacketByteBufs;
+import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 
 public class MocapMod implements ModInitializer {
     public static final String MOD_ID = "x360mocap";
