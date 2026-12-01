@@ -29,8 +29,12 @@
     <ImagePath>$(ImageXexOutput)</ImagePath>
   </PropertyGroup>
   <ItemDefinitionGroup>
+    <PreBuildEvent>
+      <Message>Compiling Xenon vertex and pixel shaders with the Xbox 360 XDK</Message>
+      <Command>if not exist &quot;$(IntDir)&quot; mkdir &quot;$(IntDir)&quot;&#xD;&#xA;&quot;$(XEDK)\bin\win32\fxc.exe&quot; /nologo /T xvs_3_0 /E main /Fh &quot;$(IntDir)color_vs.h&quot; /Vn g_colorVS &quot;$(ProjectDir)src\color_vs.hlsl&quot;&#xD;&#xA;if errorlevel 1 exit /b 1&#xD;&#xA;&quot;$(XEDK)\bin\win32\fxc.exe&quot; /nologo /T xps_3_0 /E main /Fh &quot;$(IntDir)color_ps.h&quot; /Vn g_colorPS &quot;$(ProjectDir)src\color_ps.hlsl&quot;&#xD;&#xA;if errorlevel 1 exit /b 1&#xD;&#xA;&quot;$(XEDK)\bin\win32\fxc.exe&quot; /nologo /T xps_3_0 /E main /Fh &quot;$(IntDir)texture_ps.h&quot; /Vn g_texturePS &quot;$(ProjectDir)src\texture_ps.hlsl&quot;&#xD;&#xA;if errorlevel 1 exit /b 1</Command>
+    </PreBuildEvent>
     <ClCompile>
-      <AdditionalIncludeDirectories>$(ProjectDir)src;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)src;$(IntDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <WarningLevel>Level3</WarningLevel>
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
@@ -58,6 +62,9 @@
     <ClInclude Include="src\mocap.h" />
     <ClInclude Include="src\ui.h" />
     <ClInclude Include="src\streaming.h" />
+    <None Include="src\color_vs.hlsl" />
+    <None Include="src\color_ps.hlsl" />
+    <None Include="src\texture_ps.hlsl" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="src\kinect_nui.cpp" />
