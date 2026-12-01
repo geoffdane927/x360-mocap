@@ -11,12 +11,12 @@ KinectNui::KinectNui()
     strcpy(status_, "Kinect not initialized");
 }
 bool KinectNui::Initialize() {
-    // Request both streams used by this application. Skeleton tracking is
-    // enabled below; the flag also initializes the NUI skeleton subsystem.
+    // Xbox 360 NUI requires both subsystem flags and a hardware-thread
+    // selector. Use the XDK's default NUI worker thread, as in its samples.
     const DWORD nuiFlags =
         NUI_INITIALIZE_FLAG_USES_COLOR |
         NUI_INITIALIZE_FLAG_USES_SKELETON;
-    HRESULT hr = NuiInitialize(nuiFlags);
+    HRESULT hr = NuiInitialize(nuiFlags, NUI_INITIALIZE_DEFAULT_HARDWARE_THREAD);
     if (FAILED(hr)) {
         sprintf(status_, "NuiInitialize failed: 0x%08lx", (unsigned long)hr);
         return false;
