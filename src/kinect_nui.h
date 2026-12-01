@@ -16,5 +16,6 @@ private:
     HANDLE colorStream_;
     HANDLE depthStream_;
     HANDLE frameEndEvent_;
+    HANDLE colorFrameEvent_;
     char status_[96];
 };
