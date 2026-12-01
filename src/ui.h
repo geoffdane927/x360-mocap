@@ -1,7 +1,6 @@
 #pragma once
 #include <xtl.h>
 #include <d3d9.h>
-#include <d3dx9.h>
 #include "mocap.h"
 
 class MocapUI {
