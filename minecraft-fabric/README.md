@@ -1,40 +1,42 @@
 # Xbox 360 Kinect Mocap - Fabric 1.20.1 companion
 
-This is the Minecraft-side companion for the native Xbox 360 Kinect app in the parent repository.
+This companion uses **Fabric 1.20.1 + GeckoLib 4.7.4**. It replaces the remote player's rendered body with a GeckoLib rig textured from that player's normal Minecraft skin whenever a fresh Kinect pose is available. Without a fresh pose, vanilla player rendering is left alone.
 
 ## Data path
 
-Xbox 360 Kinect app -> UDP 27960 -> `tools/windows_receiver.py` -> localhost UDP 27961 -> Fabric client mod -> Fabric play networking -> all modded clients.
+Xbox 360 Kinect app -> UDP 27960 -> Windows receiver -> UDP 27961 on 127.0.0.1 -> Fabric client -> Fabric play networking -> integrated server -> all modded clients in the same dimension.
 
-The existing Windows receiver remains the Xbox's UDP destination and forwards each valid 280-byte X3LS v1 skeleton datagram to localhost port 27961. The Fabric mod reads that local feed, sends the 20-joint XYZ pose to the integrated/dedicated server, and the server relays it to players in the same dimension. Every player who should see the full-body animation needs this mod installed. No separate server-only jar is needed when the host runs the mod in their client; the mod includes the common server networking initializer.
+The receiver must forward each validated 280-byte X3LS v1 packet to `127.0.0.1:27961`. The mod binds explicitly to IPv4 loopback (not Java's platform-dependent loopback address). The Xbox continues to send to its existing destination `10.10.20.113:27960`.
 
-## Build
+## Install
 
-Requires JDK 17 and Gradle 8.x.
+Every player who should see the Kinect animation needs:
+- Minecraft 1.20.1
+- Fabric Loader
+- Fabric API 0.92.2+1.20.1
+- GeckoLib Fabric 1.20.1 version 4.7.4
+- `x360-mocap-1.1.0.jar`
 
-From this directory:
-```bat
-gradle build
-```
-The jar is created in `build/libs/x360-mocap-1.0.0.jar`.
-
-Install the jar in the `mods` folder for the Minecraft 1.20.1 Fabric installation on every participant. Install Fabric API 0.92.2+1.20.1 as well.
+Install all jars in the Minecraft `mods` folder. No K key or movement-control mode is used. Normal Minecraft movement remains entirely keyboard/controller driven.
 
 ## Run
 
-1. Start Minecraft with the mod and Fabric API.
-2. Start `tools/run_windows_receiver.bat` from the parent repository on the same Windows PC as Minecraft.
-3. Launch the Xbox 360 mocap app. Its current destination is 10.10.20.113:27960, so this PC must still have that IPv4 address (or change `STREAM_PC_IP` in `src/streaming.cpp` and rebuild the Xbox app).
-4. In Minecraft press **K** to enable/disable Kinect movement control.
-5. Walk in place to move forward. Arm, leg, torso and head angles are replicated to other modded players.
+1. Start Minecraft with the mod, Fabric API and GeckoLib.
+2. Run `tools/run_windows_receiver.bat` on the same PC as Minecraft. Use the updated receiver from this repository; older copies that only draw the skeleton and do not forward UDP packets will not work.
+3. Launch the Xbox 360 mocap app.
+4. Join a world. When a valid Kinect pose arrives, your head, arms and legs animate automatically. The server relays the 3D pose to other modded players in the same dimension.
 
-The Fabric mod listens on 127.0.0.1:27961. It does not replace the receiver GUI: keep that running so the Kinect datagrams are forwarded.
+## What moves
 
-## Controls and limitations
+- Head: positional tilt from the Kinect head/shoulder-center vector. Kinect v1 skeleton data does not provide true face orientation, so independent head yaw is not measured.
+- Arms: full left and right arm rotation from shoulder-to-hand vectors.
+- Legs: full left and right leg rotation from hip-to-foot vectors.
+- The model uses the player's downloaded Minecraft skin, including the classic/slim arm geometry and skin outer layers.
+- Pose packets are sent at up to 20 Hz and expire after 1.5 seconds without updates.
 
-- **K** toggles Kinect-driven movement.
-- Raise alternating knees to walk forward; shift your hips left/right from the position captured when you press K to strafe. Normal mouse/keyboard look direction still determines forward direction.
-- Body pose updates are sent at up to 20 Hz and expire after 1.5 seconds without packets.
-- Skeleton animation uses the vanilla player model, so skins, armor layers and held items remain vanilla-rendered.
-- The initial movement mapping is deliberately conservative. Jumping, crouching, strafing, calibration and configurable mapping are planned follow-up improvements.
-- This is a first implementation; it has not yet been compiled or tested in Minecraft. Validate it in a local test world before joining an Essential multiplayer session.
+## Current limitations
+
+- This replaces the rendered player body only while a live Kinect pose is present. Vanilla rendering returns when the pose times out.
+- Armor, held items, capes and elytra are not yet re-rendered by the GeckoLib replacement renderer.
+- First-person hands remain Minecraft's normal hand renderer; other players and third-person views show the Kinect pose.
+- This is a new GeckoLib rendering implementation. The CI build verifies compilation, but it still needs an in-game visual test on your Fabric 1.20.1 setup and Essential session.
