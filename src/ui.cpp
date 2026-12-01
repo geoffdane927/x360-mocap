@@ -69,7 +69,7 @@ bool MocapUI::CompileShader(const char* src,const char* profile,void** output) {
         return false;
     }
     if(errors) errors->Release();
-    if(profile[0]=='v')
+    if(profile[0]=='v' || (profile[0]=='x' && profile[1]=='v'))
         hr=device_->CreateVertexShader((DWORD*)code->GetBufferPointer(),(IDirect3DVertexShader9**)output);
     else
         hr=device_->CreatePixelShader((DWORD*)code->GetBufferPointer(),(IDirect3DPixelShader9**)output);
@@ -146,9 +146,9 @@ bool MocapUI::Initialize() {
         "VO main(VI i){VO o;o.p=i.p;o.c=i.c;o.t=i.t;return o;}";
     static const char* psColor="float4 main(float4 c:COLOR0):COLOR{return c;}";
     static const char* psTexture="sampler s0:register(s0);float4 main(float4 c:COLOR0,float2 t:TEXCOORD0):COLOR{return tex2D(s0,t)*c;}";
-    if(!CompileShader(vs,"vs_3_0",(void**)&vertexShader_)) { OutputDebugStringA("[x360-mocap] Vertex shader compile/create failed\\r\\n"); Shutdown(); return false; }
-    if(!CompileShader(psColor,"ps_3_0",(void**)&colorShader_)) { OutputDebugStringA("[x360-mocap] Color pixel shader compile/create failed\\r\\n"); Shutdown(); return false; }
-    if(!CompileShader(psTexture,"ps_3_0",(void**)&textureShader_)) { OutputDebugStringA("[x360-mocap] Texture pixel shader compile/create failed\\r\\n"); Shutdown(); return false; }
+    if(!CompileShader(vs,"xvs_3_0",(void**)&vertexShader_)) { OutputDebugStringA("[x360-mocap] Vertex shader compile/create failed\\r\\n"); Shutdown(); return false; }
+    if(!CompileShader(psColor,"xps_3_0",(void**)&colorShader_)) { OutputDebugStringA("[x360-mocap] Color pixel shader compile/create failed\\r\\n"); Shutdown(); return false; }
+    if(!CompileShader(psTexture,"xps_3_0",(void**)&textureShader_)) { OutputDebugStringA("[x360-mocap] Texture pixel shader compile/create failed\\r\\n"); Shutdown(); return false; }
 
     // Xenon requires linear-layout textures for CPU-written image data.
     hr=device_->CreateTexture(640,480,1,0,D3DFMT_LIN_A8R8G8B8,
