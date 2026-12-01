@@ -1,0 +1,4 @@
+# Copy this file to stream.cfg beside default.xex on the Xbox 360.
+# Replace the address with your Windows PC's local IPv4 address.
+# Optional :port suffix; default is UDP 27960.
+192.168.1.100:27960
