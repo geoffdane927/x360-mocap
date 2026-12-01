@@ -81,7 +81,8 @@ static void SelectTake(int direction) {
 
 void __cdecl main() {
     if (!g_ui.Initialize()) {
-        strcpy(g_status, "D3D9 interface initialization failed");
+        OutputDebugStringA("[x360-mocap] D3D9 UI initialization failed\\r\\n");
+        return;
     }
     if (!g_kinect.Initialize()) {
         sprintf(g_status, "%s", g_kinect.Status());
@@ -91,7 +92,8 @@ void __cdecl main() {
     ScanTakes();
 
     DWORD lastTick = GetTickCount();
-    for (;;) {
+    bool running = true;
+    while (running) {
         XINPUT_STATE state;
         ZeroMemory(&state, sizeof(state));
         const bool connected = XInputGetState(0, &state) == ERROR_SUCCESS;
@@ -101,6 +103,8 @@ void __cdecl main() {
         const bool bDown = (buttons & XINPUT_GAMEPAD_B) != 0;
         const bool leftDown = (buttons & XINPUT_GAMEPAD_DPAD_LEFT) != 0;
         const bool rightDown = (buttons & XINPUT_GAMEPAD_DPAD_RIGHT) != 0;
+        if ((buttons & (XINPUT_GAMEPAD_BACK | XINPUT_GAMEPAD_START)) ==
+            (XINPUT_GAMEPAD_BACK | XINPUT_GAMEPAD_START)) running = false;
 
         if (aDown && !g_previousA) {
             if (!g_recorder.IsRecording()) {
@@ -146,4 +150,7 @@ void __cdecl main() {
                     g_takeCount,g_playbackTake.Count());
         Sleep(1);
     }
+    g_playback.Stop();
+    g_kinect.Shutdown();
+    g_ui.Shutdown();
 }
