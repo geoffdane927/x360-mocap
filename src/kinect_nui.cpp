@@ -100,6 +100,16 @@ void KinectNui::Shutdown() {
 }
 bool KinectNui::Poll(MocapFrame& out) {
     if (!initialized_) return false;
+
+    // NUI's frame-end event is the synchronization point for the sensor's
+    // color, depth and skeleton workers. Polling the streams immediately
+    // after the previous game-loop iteration can otherwise return no RGB
+    // frame even while skeleton tracking is active.
+    if (frameEndEvent_) {
+        DWORD waitResult = WaitForSingleObject(frameEndEvent_, NUI_FRAME_END_TIMEOUT_DEFAULT);
+        if (waitResult != WAIT_OBJECT_0) return false;
+    }
+
     NUI_SKELETON_FRAME frame;
     ZeroMemory(&frame, sizeof(frame));
     HRESULT hr = NuiSkeletonGetNextFrame(0, &frame);
