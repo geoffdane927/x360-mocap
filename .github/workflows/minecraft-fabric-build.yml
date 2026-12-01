@@ -1,0 +1,32 @@
+name: Minecraft Fabric companion build
+
+on:
+  push:
+    paths:
+      - "minecraft-fabric/**"
+      - ".github/workflows/minecraft-fabric-build.yml"
+  pull_request:
+    paths:
+      - "minecraft-fabric/**"
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.6"
+      - name: Build Fabric mod
+        working-directory: minecraft-fabric
+        run: gradle build
+      - name: Upload mod jar
+        uses: actions/upload-artifact@v4
+        with:
+          name: x360-mocap-fabric-1.20.1
+          path: minecraft-fabric/build/libs/*.jar
