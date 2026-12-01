@@ -35,14 +35,16 @@ bool LiveStreamer::Start() {
         return false;
     }
     ip[0] = 0;
-    if (!fgets(line, sizeof(line), config)) {
-        fclose(config);
-        strcpy(status_, "stream.cfg is empty");
-        return false;
+    while (fgets(line, sizeof(line), config)) {
+        line[strcspn(line, "\r\n")] = 0;
+        char* first = line;
+        while (*first == ' ' || *first == '\t') ++first;
+        if (!*first || *first == '#' || *first == ';') continue;
+        if (sscanf(first, "%31[^:]:%u", ip, &port) >= 1 && ip[0]) break;
+        ip[0] = 0;
     }
     fclose(config);
-    line[strcspn(line, "\r\n")] = 0;
-    if (sscanf(line, "%31[^:]:%u", ip, &port) < 1 || !ip[0]) {
+    if (!ip[0]) {
         strcpy(status_, "stream.cfg needs PC IPv4 address[:port]");
         return false;
     }
