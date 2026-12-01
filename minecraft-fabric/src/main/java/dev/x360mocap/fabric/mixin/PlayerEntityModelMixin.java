@@ -4,6 +4,7 @@ import dev.x360mocap.fabric.Pose;
 import dev.x360mocap.fabric.PoseStore;
 import net.minecraft.client.model.ModelPart;
 import net.minecraft.client.render.entity.model.PlayerEntityModel;
+import net.minecraft.client.render.entity.model.BipedEntityModel;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import org.spongepowered.asm.mixin.Mixin;
@@ -31,19 +32,20 @@ public abstract class PlayerEntityModelMixin {
         if (pose == null) return;
 
         // Kinect joint indices follow the Xbox NUI 20-joint skeleton layout.
+        BipedEntityModel<?> model = (BipedEntityModel<?>)(Object)this;
         if (pose.has(2) && pose.has(3)) {
             float[] d = direction(pose, 2, 3);
-            head.pitch = clamp((float)Math.atan2(-d[2], Math.max(0.001f, d[1])), -1.2f, 1.2f);
+            model.head.pitch = clamp((float)Math.atan2(-d[2], Math.max(0.001f, d[1])), -1.2f, 1.2f);
         }
         if (pose.has(2) && pose.has(1)) {
             float dz = pose.z(2) - pose.z(1);
             float dy = pose.y(2) - pose.y(1);
-            body.pitch = clamp((float)Math.atan2(-dz, Math.max(0.001f, dy)), -0.8f, 0.8f);
+            model.body.pitch = clamp((float)Math.atan2(-dz, Math.max(0.001f, dy)), -0.8f, 0.8f);
         }
-        if (pose.has(4) && pose.has(5)) applyArm(leftArm, pose, 4, 5);
-        if (pose.has(8) && pose.has(9)) applyArm(rightArm, pose, 8, 9);
-        if (pose.has(12) && pose.has(13)) applyLeg(leftLeg, pose, 12, 13);
-        if (pose.has(16) && pose.has(17)) applyLeg(rightLeg, pose, 16, 17);
+        if (pose.has(4) && pose.has(5)) applyArm(model.leftArm, pose, 4, 5);
+        if (pose.has(8) && pose.has(9)) applyArm(model.rightArm, pose, 8, 9);
+        if (pose.has(12) && pose.has(13)) applyLeg(model.leftLeg, pose, 12, 13);
+        if (pose.has(16) && pose.has(17)) applyLeg(model.rightLeg, pose, 16, 17);
     }
 
     private static void applyArm(ModelPart arm, Pose p, int shoulder, int elbow) {
