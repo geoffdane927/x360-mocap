@@ -210,8 +210,16 @@ void __cdecl main() {
             g_hasLiveFrame = true;
             g_recorder.Push(sample);
         }
-        if (g_kinect.PollColor(g_cameraPixels, 640 * 4))
-            g_ui.UpdateCamera(g_cameraPixels, 640 * 4);
+        if (g_kinect.PollColor(g_cameraPixels, 640 * 4)) {
+            if (g_ui.UpdateCamera(g_cameraPixels, 640 * 4) &&
+                !g_recorder.IsRecording() && !g_playback.IsPlaying()) {
+                strcpy(g_status, "RGB camera active - A records, X plays");
+            }
+        } else if (!g_recorder.IsRecording() && !g_playback.IsPlaying()) {
+            // Keep the stream's HRESULT / event diagnostic visible on screen
+            // until a camera frame is successfully uploaded.
+            sprintf(g_status, "%s", g_kinect.Status());
+        }
 
         const unsigned int now = GetTickCount();
         g_playback.Update(now - lastTick);
