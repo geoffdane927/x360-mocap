@@ -87,8 +87,8 @@ void __cdecl main() {
         sprintf(g_status, "%s", g_kinect.Status());
     } else {
         strcpy(g_status, "Ready - A records, X plays a selected take");
-        ScanTakes();
     }
+    ScanTakes();
 
     DWORD lastTick = GetTickCount();
     for (;;) {
