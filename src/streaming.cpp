@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 
+static const char* STREAM_PC_IP = "10.10.20.113";
 static const unsigned short DEFAULT_STREAM_PORT = 27960;
 static const unsigned int STREAM_PACKET_SIZE = 20 + MOCAP_JOINT_COUNT * 13;
 
@@ -22,34 +23,12 @@ LiveStreamer::LiveStreamer()
     : socket_(INVALID_SOCKET), xnetStarted_(false),
       winsockStarted_(false), active_(false) {
     ZeroMemory(&destination_, sizeof(destination_));
-    strcpy(status_, "Streaming disabled (no stream.cfg)");
+    strcpy(status_, "UDP stream -> 10.10.20.113:27960");
 }
 
 bool LiveStreamer::Start() {
-    char line[80];
-    char ip[32];
-    unsigned int port = DEFAULT_STREAM_PORT;
-    FILE* config = fopen("game:\\stream.cfg", "r");
-    if (!config) {
-        strcpy(status_, "Streaming off - create stream.cfg beside XEX");
-        return false;
-    }
-    ip[0] = 0;
-    while (fgets(line, sizeof(line), config)) {
-        line[strcspn(line, "\r\n")] = 0;
-        char* first = line;
-        while (*first == ' ' || *first == '\t') ++first;
-        if (!*first || *first == '#' || *first == ';') continue;
-        if (sscanf(first, "%31[^:]:%u", ip, &port) >= 1 && ip[0]) break;
-        ip[0] = 0;
-    }
-    fclose(config);
-    if (!ip[0]) {
-        strcpy(status_, "stream.cfg needs PC IPv4 address[:port]");
-        return false;
-    }
-    if (port == 0 || port > 65535) port = DEFAULT_STREAM_PORT;
-
+    // Fixed destination for this installation: no config file or SD/USB
+    // sidecar is required. The Windows receiver listens on UDP 27960.
     XNetStartupParams params;
     ZeroMemory(&params, sizeof(params));
     params.cfgSizeOfStruct = sizeof(params);
@@ -85,16 +64,16 @@ bool LiveStreamer::Start() {
     setsockopt(socket_, SOL_SOCKET, 0x5802, (const char*)&unencrypted, sizeof(unencrypted));
 
     destination_.sin_family = AF_INET;
-    destination_.sin_addr.s_addr = inet_addr(ip);
-    destination_.sin_port = htons((u_short)port);
+    destination_.sin_addr.s_addr = inet_addr(STREAM_PC_IP);
+    destination_.sin_port = htons(DEFAULT_STREAM_PORT);
     if (destination_.sin_addr.s_addr == INADDR_NONE) {
-        strcpy(status_, "stream.cfg has an invalid IPv4 address");
+        strcpy(status_, "Built-in streaming IPv4 address is invalid");
         Stop();
         return false;
     }
 
     active_ = true;
-    sprintf(status_, "UDP stream -> %s:%u", ip, port);
+    sprintf(status_, "UDP stream -> %s:%u", STREAM_PC_IP, (unsigned int)DEFAULT_STREAM_PORT);
     return true;
 }
 
