@@ -25,17 +25,10 @@ The .MOC file contains timestamped 20-joint XYZ skeleton frames and tracking fla
 The console can send each tracked skeleton frame to a Windows PC over your local network using UDP. This is skeleton-only streaming (timestamp, tracking ID, and 20 XYZ joints in metres); the RGB camera image is not sent.
 
 1. On Windows, run `tools\\run_windows_receiver.bat` (Python 3 required), or run `py -3 tools\\windows_receiver.py`. The receiver listens on UDP port **27960** and displays the live 3D skeleton.
-2. Run `ipconfig` on Windows and find the IPv4 address of the network adapter connected to the same LAN as the Xbox.
-3. Create a text file named `stream.cfg` in the same folder as the Xbox app's `default.xex`. Put the PC address and port on its own line, for example:
+2. The Xbox app is hardcoded to send to **10.10.20.113:27960**; no `stream.cfg` file is needed.
+3. Allow Python (or the receiver script) to receive UDP traffic on port **27960** in Windows Firewall. Start the receiver before launching the Xbox app.
 
-   ```text
-   192.168.1.50:27960
-   ```
-
-   Replace that example IP with the actual Windows PC IPv4 address. `stream.cfg.example` is provided as a commented template.
-4. Allow Python (or the receiver script) to receive traffic on private networks in Windows Firewall. Start the receiver before launching the Xbox app.
-
-When configured, the Xbox UI reports the destination as `UDP stream -> PC_IP:27960`. Without `stream.cfg`, streaming remains disabled and the rest of the app runs normally. The wire protocol is documented in [docs/XDK_INTEGRATION.md](docs/XDK_INTEGRATION.md).
+The Xbox UI reports the destination as `UDP stream -> 10.10.20.113:27960`. To change the destination later, edit `STREAM_PC_IP` in `src/streaming.cpp` and rebuild. The wire protocol is documented in [docs/XDK_INTEGRATION.md](docs/XDK_INTEGRATION.md).
 
 ## Visual Studio 2010 build and automatic launch
 
