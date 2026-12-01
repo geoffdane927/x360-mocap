@@ -12,7 +12,7 @@ NUI_SKELETON_DATA.SkeletonPositions provides the camera-space X, Y, and Z positi
 
 ## Renderer
 
-src/ui.cpp creates a 1280x720 D3D9 device and uses shader-model-3 vertex/pixel shaders plus a vertex buffer. The Xbox 360 GPU does not use the desktop D3D9 fixed-function pipeline, so this renderer does not call DrawPrimitiveUP or rely on fixed-function vertex formats. The font is an embedded 8x8 bitmap atlas (src/font8x8.h). The camera texture and font atlas use the Xenon linear texture format D3DFMT_LIN_A8R8G8B8; CPU updates use LockRect/UnlockRect.
+src/ui.cpp creates a 1280x720 D3D9 device and uses the Xbox 360 Xenos shader profiles xvs_3_0 and xps_3_0 plus a vertex buffer. Do not pass the desktop-only vs_3_0/ps_3_0 profile names to the Xbox shader compiler; vertex-vs-pixel stage selection recognizes the xvs/xps prefixes. The Xbox 360 GPU does not use the desktop D3D9 fixed-function pipeline, so this renderer does not call DrawPrimitiveUP or rely on fixed-function vertex formats. The font is an embedded 8x8 bitmap atlas (src/font8x8.h). The camera texture and font atlas use the Xenon linear texture format D3DFMT_LIN_A8R8G8B8; CPU updates use LockRect/UnlockRect.
 
 The skeleton panel is a 2D screen projection for readability, but uses the captured Z coordinate for perspective scaling. The saved motion data is full XYZ, not a 2D projection.
 
