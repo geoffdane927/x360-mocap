@@ -13,6 +13,7 @@ static UiVertex s_colorVerts[MAX_VERTS];
 static UiVertex s_imageVerts[6];
 static UiVertex s_textVerts[MAX_VERTS];
 static int s_colorCount=0, s_imageCount=0, s_textCount=0;
+static unsigned int s_backBufferWidth=1280, s_backBufferHeight=720;
 
 static const int kBones[][2] = {
     {HipCenter,Spine},{Spine,ShoulderCenter},{ShoulderCenter,Head},
@@ -106,15 +107,36 @@ bool MocapUI::Initialize() {
     if(!d3d_) { OutputDebugStringA("[x360-mocap] Direct3DCreate9 failed\\r\\n"); return false; }
     D3DPRESENT_PARAMETERS pp;
     ZeroMemory(&pp,sizeof(pp));
-    pp.BackBufferWidth=SCREEN_W; pp.BackBufferHeight=SCREEN_H;
+    XVIDEO_MODE videoMode;
+    ZeroMemory(&videoMode,sizeof(videoMode));
+    XGetVideoMode(&videoMode);
+    s_backBufferWidth=videoMode.dwDisplayWidth;
+    s_backBufferHeight=videoMode.dwDisplayHeight;
+    if(!s_backBufferWidth || !s_backBufferHeight) {
+        s_backBufferWidth=1280; s_backBufferHeight=720;
+    }
+    if(s_backBufferWidth>1280) s_backBufferWidth=1280;
+    if(s_backBufferHeight>720) s_backBufferHeight=720;
+    pp.BackBufferWidth=s_backBufferWidth; pp.BackBufferHeight=s_backBufferHeight;
     pp.BackBufferFormat=D3DFMT_X8R8G8B8; pp.BackBufferCount=1;
     pp.MultiSampleType=D3DMULTISAMPLE_NONE;
-    pp.EnableAutoDepthStencil=FALSE;
+    pp.EnableAutoDepthStencil=TRUE;
+    pp.AutoDepthStencilFormat=D3DFMT_D24S8;
     pp.SwapEffect=D3DSWAPEFFECT_DISCARD;
     pp.PresentationInterval=D3DPRESENT_INTERVAL_ONE;
     HRESULT hr=d3d_->CreateDevice(D3DADAPTER_DEFAULT,D3DDEVTYPE_HAL,0,
         D3DCREATE_HARDWARE_VERTEXPROCESSING,&pp,&device_);
-    if(FAILED(hr)) { OutputDebugStringA("[x360-mocap] CreateDevice failed\\r\\n"); return false; }
+    if(FAILED(hr)) {
+        char message[96];
+        sprintf(message,"[x360-mocap] CreateDevice failed: 0x%08lx\\r\\n",(unsigned long)hr);
+        OutputDebugStringA(message);
+        return false;
+    }
+    D3DVIEWPORT9 viewport;
+    viewport.X=0; viewport.Y=0;
+    viewport.Width=s_backBufferWidth; viewport.Height=s_backBufferHeight;
+    viewport.MinZ=0.0f; viewport.MaxZ=1.0f;
+    device_->SetViewport(&viewport);
 
     device_->SetRenderState(D3DRS_HALFPIXELOFFSET,TRUE);
     device_->SetRenderState(D3DRS_ZENABLE,FALSE);
@@ -148,13 +170,13 @@ bool MocapUI::Initialize() {
     static const char* psTexture="sampler s0:register(s0);float4 main(float4 c:COLOR0,float2 t:TEXCOORD0):COLOR{return tex2D(s0,t)*c;}";
     if(!CompileShader(vs,"xvs_3_0",(void**)&vertexShader_)) { OutputDebugStringA("[x360-mocap] Vertex shader compile/create failed\\r\\n"); Shutdown(); return false; }
     if(!CompileShader(psColor,"xps_3_0",(void**)&colorShader_)) { OutputDebugStringA("[x360-mocap] Color pixel shader compile/create failed\\r\\n"); Shutdown(); return false; }
-    if(!CompileShader(psTexture,"xps_3_0",(void**)&textureShader_)) { OutputDebugStringA("[x360-mocap] Texture pixel shader compile/create failed\\r\\n"); Shutdown(); return false; }
+    if(!CompileShader(psTexture,"xps_3_0",(void**)&textureShader_))
+        OutputDebugStringA("[x360-mocap] Optional texture shader unavailable; camera panel disabled\\r\\n");
 
     // Xenon requires linear-layout textures for CPU-written image data.
     hr=device_->CreateTexture(640,480,1,0,D3DFMT_LIN_A8R8G8B8,
                               D3DPOOL_DEFAULT,&cameraTexture_,0);
     if(FAILED(hr)) cameraTexture_=0;
-    if(!BuildFontTexture()) { OutputDebugStringA("[x360-mocap] BuildFontTexture failed\\r\\n"); Shutdown(); return false; }
     return true;
 }
 void MocapUI::Shutdown() {
@@ -190,10 +212,18 @@ void MocapUI::Text(float x,float y,float scale,DWORD color,const char* value) {
     for(const char* p=value;*p && s_textCount+6<MAX_VERTS;++p) {
         unsigned char ch=(unsigned char)*p;
         if(ch<32||ch>126) ch='?';
-        int idx=ch-32;
-        float u0=((idx%16)*8)/128.0f, v0=((idx/16)*8)/48.0f;
-        float u1=u0+8.0f/128.0f, v1=v0+8.0f/48.0f;
-        PushQuad(s_textVerts,s_textCount,cx,y,8*scale,8*scale,color,u0,v0,u1,v1);
+        const unsigned char* glyph=font8x8_basic[ch];
+        for(int gy=0;gy<8;++gy) {
+            int gx=0;
+            while(gx<8) {
+                while(gx<8 && !(glyph[gy]&(1u<<gx))) ++gx;
+                if(gx>=8) break;
+                int runStart=gx;
+                while(gx<8 && (glyph[gy]&(1u<<gx))) ++gx;
+                PushQuad(s_textVerts,s_textCount,cx+runStart*scale,y+gy*scale,
+                         (gx-runStart)*scale,scale,color);
+            }
+        }
         cx+=8*scale;
     }
 }
@@ -268,13 +298,14 @@ void MocapUI::Render(const char* status,const char* streamStatus,bool recording,
         device_->SetPixelShader(colorShader_);
         device_->SetTexture(0,0);
         if(s_colorCount) device_->DrawPrimitive(D3DPT_TRIANGLELIST,0,s_colorCount/3);
-        device_->SetPixelShader(textureShader_);
-        if(s_imageCount&&cameraTexture_) {
+        if(s_imageCount&&cameraTexture_&&textureShader_) {
+            device_->SetPixelShader(textureShader_);
             device_->SetTexture(0,cameraTexture_);
             device_->DrawPrimitive(D3DPT_TRIANGLELIST,s_colorCount,s_imageCount/3);
         }
-        if(s_textCount&&fontTexture_) {
-            device_->SetTexture(0,fontTexture_);
+        if(s_textCount) {
+            device_->SetPixelShader(colorShader_);
+            device_->SetTexture(0,0);
             device_->DrawPrimitive(D3DPT_TRIANGLELIST,s_colorCount+s_imageCount,s_textCount/3);
         }
         device_->SetTexture(0,0);
