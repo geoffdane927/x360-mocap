@@ -35,16 +35,16 @@ public class MocapMod implements ModInitializer {
             }
             server.execute(() -> {
                 if (!player.isDisconnected()) {
-                    PacketByteBuf out = PacketByteBufs.create();
-                    out.writeUuid(player.getUuid());
-                    for (int i = 0; i < JOINTS; i++) {
-                        out.writeFloat(xyz[i * 3]);
-                        out.writeFloat(xyz[i * 3 + 1]);
-                        out.writeFloat(xyz[i * 3 + 2]);
-                        out.writeBoolean(tracked[i]);
-                    }
                     for (ServerPlayerEntity viewer : PlayerLookup.world(player.getServerWorld())) {
-                        ServerPlayNetworking.send(viewer, POSE_S2C, out.copy());
+                        PacketByteBuf out = PacketByteBufs.create();
+                        out.writeUuid(player.getUuid());
+                        for (int i = 0; i < JOINTS; i++) {
+                            out.writeFloat(xyz[i * 3]);
+                            out.writeFloat(xyz[i * 3 + 1]);
+                            out.writeFloat(xyz[i * 3 + 2]);
+                            out.writeBoolean(tracked[i]);
+                        }
+                        ServerPlayNetworking.send(viewer, POSE_S2C, out);
                     }
                 }
             });
