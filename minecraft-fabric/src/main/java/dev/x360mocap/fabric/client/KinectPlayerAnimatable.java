@@ -5,6 +5,8 @@ import net.minecraft.entity.EntityType;
 import software.bernie.geckolib.animatable.GeoReplacedEntity;
 import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
 import software.bernie.geckolib.core.animation.AnimatableManager;
+import software.bernie.geckolib.core.animation.AnimationController;
+import software.bernie.geckolib.core.object.PlayState;
 import software.bernie.geckolib.util.GeckoLibUtil;
 
 /** GeckoLib's singleton animatable wrapper for vanilla player entities. */
@@ -26,7 +28,9 @@ public final class KinectPlayerAnimatable implements GeoReplacedEntity {
 
     @Override
     public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
-        // Kinect joint positions are applied directly to GeckoLib bones in the GeoModel.
+        // A controller keeps GeckoLib's per-player animation state active. Live Kinect
+        // joint rotations are applied directly to the model bones in setCustomAnimations.
+        controllers.add(new AnimationController<>(this, "kinect_pose", 0, state -> PlayState.CONTINUE));
     }
 
     @Override
