@@ -144,8 +144,10 @@ bool KinectNui::PollColor(BYTE* destination, unsigned int destinationPitch) {
 
     // Wait for the color stream's own event, not just the global NUI
     // frame-end signal. The stream event is signaled when an RGB frame exists.
-    if (WaitForSingleObject(colorFrameEvent_, 0) != WAIT_OBJECT_0)
+    if (WaitForSingleObject(colorFrameEvent_, 0) != WAIT_OBJECT_0) {
+        strcpy(status_, "Waiting for RGB color-frame event");
         return false;
+    }
 
     const NUI_IMAGE_FRAME* imageFrame = 0;
     HRESULT hr = NuiImageStreamGetNextFrame(colorStream_, 0, &imageFrame);
