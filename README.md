@@ -23,8 +23,10 @@ Open **`x360-mocap.sln`** in **Visual Studio 2010** with the full Microsoft Xbox
 
 The project is configured to:
 1. Compile and package `default.xex` using the XDK's Xbox 360 toolset.
-2. Use the XDK deployment target to copy the XEX to the console's configured remote deployment path.
+2. Deploy `default.xex` **and the required NaturalInput tracking database files** from `%XEDK%\\Redist\\xbox\\NaturalInput\\Databases` to the console's remote root.
 3. Run `%XEDK%\\bin\\win32\\xbreboot.exe $(RemotePath)` after deployment, which tells the default Neighborhood console to launch the deployed title.
+
+The NaturalInput database deployment is essential: without those files, `NuiInitialize` can return `0x8301000D` (`E_NUI_DATABASE_NOT_FOUND`) even though the Kinect itself works in retail games.
 
 ### One-time console setup
 
