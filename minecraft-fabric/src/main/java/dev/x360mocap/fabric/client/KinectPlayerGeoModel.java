@@ -9,6 +9,7 @@ import software.bernie.geckolib.constant.DataTickets;
 import software.bernie.geckolib.core.animatable.model.CoreGeoBone;
 import software.bernie.geckolib.core.animation.AnimationState;
 import software.bernie.geckolib.model.GeoModel;
+import software.bernie.geckolib.model.data.EntityModelData;
 
 /** GeckoLib player rig. The actual player's downloaded skin is used as the model texture. */
 public final class KinectPlayerGeoModel extends GeoModel<KinectPlayerAnimatable> {
@@ -58,6 +59,10 @@ public final class KinectPlayerGeoModel extends GeoModel<KinectPlayerAnimatable>
             CoreGeoBone headBone = getAnimationProcessor().getBone("head");
             headBone.setRotX(clamp((float)Math.atan2(head[2], Math.max(0.001f, head[1])), -0.85f, 0.85f));
             headBone.setRotZ(clamp((float)Math.atan2(head[0], Math.max(0.001f, head[1])), -0.85f, 0.85f));
+            // Kinect v1 supplies head position, not face direction. Preserve the
+            // Minecraft look yaw for horizontal facing while Kinect supplies tilt.
+            EntityModelData look = animationState.getData(DataTickets.ENTITY_MODEL_DATA);
+            if (look != null) headBone.setRotY(look.netHeadYaw() * ((float)Math.PI / 180.0f));
         }
 
         // Shoulder-to-hand vectors animate the complete arm. The model keeps the
