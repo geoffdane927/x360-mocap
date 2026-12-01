@@ -78,10 +78,17 @@ bool MocapUI::CompileShader(const char* src,const char* profile,void** output) {
 }
 bool MocapUI::BuildFontTexture() {
     HRESULT hr=device_->CreateTexture(128,48,1,0,D3DFMT_LIN_A8R8G8B8,
-                                      D3DPOOL_MANAGED,&fontTexture_,0);
-    if(FAILED(hr)) return false;
+                                      D3DPOOL_DEFAULT,&fontTexture_,0);
+    if(FAILED(hr)) {
+        OutputDebugStringA("[x360-mocap] Font CreateTexture failed\\r\\n");
+        return false;
+    }
     D3DLOCKED_RECT lock;
-    if(FAILED(fontTexture_->LockRect(0,&lock,0,0))) return false;
+    if(FAILED(fontTexture_->LockRect(0,&lock,0,0))) {
+        OutputDebugStringA("[x360-mocap] Font LockRect failed\\r\\n");
+        fontTexture_->Release(); fontTexture_=0;
+        return false;
+    }
     for(int c=32;c<127;++c) {
         int ox=((c-32)%16)*8, oy=((c-32)/16)*8;
         for(int gy=0;gy<8;++gy) {
@@ -96,7 +103,7 @@ bool MocapUI::BuildFontTexture() {
 }
 bool MocapUI::Initialize() {
     d3d_=Direct3DCreate9(D3D_SDK_VERSION);
-    if(!d3d_) return false;
+    if(!d3d_) { OutputDebugStringA("[x360-mocap] Direct3DCreate9 failed\\r\\n"); return false; }
     D3DPRESENT_PARAMETERS pp;
     ZeroMemory(&pp,sizeof(pp));
     pp.BackBufferWidth=SCREEN_W; pp.BackBufferHeight=SCREEN_H;
@@ -107,7 +114,7 @@ bool MocapUI::Initialize() {
     pp.PresentationInterval=D3DPRESENT_INTERVAL_ONE;
     HRESULT hr=d3d_->CreateDevice(D3DADAPTER_DEFAULT,D3DDEVTYPE_HAL,0,
         D3DCREATE_HARDWARE_VERTEXPROCESSING,&pp,&device_);
-    if(FAILED(hr)) return false;
+    if(FAILED(hr)) { OutputDebugStringA("[x360-mocap] CreateDevice failed\\r\\n"); return false; }
 
     device_->SetRenderState(D3DRS_HALFPIXELOFFSET,TRUE);
     device_->SetRenderState(D3DRS_ZENABLE,FALSE);
@@ -127,9 +134,11 @@ bool MocapUI::Initialize() {
         {0,20,D3DDECLTYPE_FLOAT2,D3DDECLMETHOD_DEFAULT,D3DDECLUSAGE_TEXCOORD,0},
         D3DDECL_END()
     };
-    if(FAILED(device_->CreateVertexDeclaration(decl,&vertexDecl_))) return false;
-    if(FAILED(device_->CreateVertexBuffer(sizeof(UiVertex)*MAX_VERTS*3,
-        D3DUSAGE_WRITEONLY,0,D3DPOOL_DEFAULT,&vertexBuffer_,0))) return false;
+    hr=device_->CreateVertexDeclaration(decl,&vertexDecl_);
+    if(FAILED(hr)) { OutputDebugStringA("[x360-mocap] CreateVertexDeclaration failed\\r\\n"); Shutdown(); return false; }
+    hr=device_->CreateVertexBuffer(sizeof(UiVertex)*MAX_VERTS*3,
+        D3DUSAGE_WRITEONLY,0,D3DPOOL_DEFAULT,&vertexBuffer_,0);
+    if(FAILED(hr)) { OutputDebugStringA("[x360-mocap] CreateVertexBuffer failed\\r\\n"); Shutdown(); return false; }
 
     static const char* vs=
         "struct VI{float4 p:POSITION;float4 c:COLOR0;float2 t:TEXCOORD0;}"
@@ -137,15 +146,15 @@ bool MocapUI::Initialize() {
         "VO main(VI i){VO o;o.p=i.p;o.c=i.c;o.t=i.t;return o;}";
     static const char* psColor="float4 main(float4 c:COLOR0):COLOR{return c;}";
     static const char* psTexture="sampler s0:register(s0);float4 main(float4 c:COLOR0,float2 t:TEXCOORD0):COLOR{return tex2D(s0,t)*c;}";
-    if(!CompileShader(vs,"vs_3_0",(void**)&vertexShader_)) return false;
-    if(!CompileShader(psColor,"ps_3_0",(void**)&colorShader_)) return false;
-    if(!CompileShader(psTexture,"ps_3_0",(void**)&textureShader_)) return false;
+    if(!CompileShader(vs,"vs_3_0",(void**)&vertexShader_)) { OutputDebugStringA("[x360-mocap] Vertex shader compile/create failed\\r\\n"); Shutdown(); return false; }
+    if(!CompileShader(psColor,"ps_3_0",(void**)&colorShader_)) { OutputDebugStringA("[x360-mocap] Color pixel shader compile/create failed\\r\\n"); Shutdown(); return false; }
+    if(!CompileShader(psTexture,"ps_3_0",(void**)&textureShader_)) { OutputDebugStringA("[x360-mocap] Texture pixel shader compile/create failed\\r\\n"); Shutdown(); return false; }
 
     // Xenon requires linear-layout textures for CPU-written image data.
     hr=device_->CreateTexture(640,480,1,0,D3DFMT_LIN_A8R8G8B8,
-                              D3DPOOL_MANAGED,&cameraTexture_,0);
+                              D3DPOOL_DEFAULT,&cameraTexture_,0);
     if(FAILED(hr)) cameraTexture_=0;
-    if(!BuildFontTexture()) return false;
+    if(!BuildFontTexture()) { OutputDebugStringA("[x360-mocap] BuildFontTexture failed\\r\\n"); Shutdown(); return false; }
     return true;
 }
 void MocapUI::Shutdown() {
