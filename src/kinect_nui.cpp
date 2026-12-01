@@ -3,11 +3,16 @@
 #include <stdio.h>
 #include <string.h>
 
-KinectNui::KinectNui() : initialized_(false), startTick_(0) {
+static const unsigned int COLOR_WIDTH = 640;
+static const unsigned int COLOR_HEIGHT = 480;
+
+KinectNui::KinectNui()
+    : initialized_(false), startTick_(0), colorStream_(0) {
     strcpy(status_, "Kinect not initialized");
 }
 bool KinectNui::Initialize() {
-    HRESULT hr = NuiInitialize(NUI_INITIALIZE_FLAG_USES_SKELETON);
+    HRESULT hr = NuiInitialize(NUI_INITIALIZE_FLAG_USES_SKELETON |
+                               NUI_INITIALIZE_FLAG_USES_COLOR);
     if (FAILED(hr)) {
         sprintf(status_, "NuiInitialize failed: 0x%08lx", (unsigned long)hr);
         return false;
@@ -18,9 +23,18 @@ bool KinectNui::Initialize() {
         NuiShutdown();
         return false;
     }
+    hr = NuiImageStreamOpen(NUI_IMAGE_TYPE_COLOR,
+                           NUI_IMAGE_RESOLUTION_640x480,
+                           0, 2, 0, &colorStream_);
+    if (FAILED(hr)) {
+        sprintf(status_, "Color stream failed: 0x%08lx", (unsigned long)hr);
+        NuiSkeletonTrackingDisable();
+        NuiShutdown();
+        return false;
+    }
     initialized_ = true;
     startTick_ = GetTickCount();
-    strcpy(status_, "Kinect skeleton tracking active");
+    strcpy(status_, "Kinect color + skeleton active");
     return true;
 }
 void KinectNui::Shutdown() {
@@ -29,6 +43,7 @@ void KinectNui::Shutdown() {
         NuiShutdown();
     }
     initialized_ = false;
+    colorStream_ = 0;
 }
 bool KinectNui::Poll(MocapFrame& out) {
     if (!initialized_) return false;
@@ -53,5 +68,30 @@ bool KinectNui::Poll(MocapFrame& out) {
         return true;
     }
     return false;
+}
+bool KinectNui::PollColor(BYTE* destination, unsigned int destinationPitch) {
+    if (!initialized_ || !colorStream_ || !destination || destinationPitch < COLOR_WIDTH * 4)
+        return false;
+    NUI_IMAGE_FRAME imageFrame;
+    ZeroMemory(&imageFrame, sizeof(imageFrame));
+    HRESULT hr = NuiImageStreamGetNextFrame(colorStream_, 0, &imageFrame);
+    if (FAILED(hr)) return false;
+
+    bool copied = false;
+    NUI_LOCKED_RECT locked;
+    ZeroMemory(&locked, sizeof(locked));
+    if (imageFrame.pFrameTexture &&
+        SUCCEEDED(imageFrame.pFrameTexture->LockRect(0, &locked, 0, 0)) &&
+        locked.pBits && locked.Pitch >= (LONG)(COLOR_WIDTH * 4)) {
+        const BYTE* source = (const BYTE*)locked.pBits;
+        for (unsigned int y = 0; y < COLOR_HEIGHT; ++y) {
+            memcpy(destination + y * destinationPitch,
+                   source + y * locked.Pitch, COLOR_WIDTH * 4);
+        }
+        copied = true;
+        imageFrame.pFrameTexture->UnlockRect(0);
+    }
+    NuiImageStreamReleaseFrame(colorStream_, &imageFrame);
+    return copied;
 }
 const char* KinectNui::Status() const { return status_; }
