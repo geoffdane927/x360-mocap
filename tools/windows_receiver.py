@@ -59,7 +59,7 @@ class MocapReceiver:
 
         top = tk.Frame(root, padx=12, pady=8)
         top.pack(fill="x")
-        self.status = tk.Label(top, text=f"Listening on UDP port {PORT} - enter this PC's IPv4 address in stream.cfg on the Xbox", anchor="w")
+        self.status = tk.Label(top, text=f"Listening on UDP {PORT}; forwarding skeleton frames to Minecraft at 127.0.0.1:27961", anchor="w")
         self.status.pack(fill="x")
         self.info = tk.Label(top, text="Waiting for Xbox 360 frames...", anchor="w")
         self.info.pack(fill="x")
@@ -84,6 +84,11 @@ class MocapReceiver:
             frame = decode_packet(data)
             if frame is None:
                 continue
+            # Forward the validated original datagram to the local Fabric mod.
+            try:
+                self.sock.sendto(data, ("127.0.0.1", 27961))
+            except OSError:
+                pass
             with self.latest_lock:
                 self.latest = frame
                 self.source = f"{address[0]}:{address[1]}"
@@ -106,7 +111,7 @@ class MocapReceiver:
                                   f"{'LIVE' if age < 1.0 else 'STALE'}")
             self.draw_frame(latest)
         else:
-            self.status.config(text=f"Listening on UDP {PORT} - waiting for Xbox 360...")
+            self.status.config(text=f"Listening on UDP {PORT}; forwarding to Minecraft 127.0.0.1:27961 - waiting for Xbox 360...")
         self.root.after(33, self.update_ui)
 
     def draw_latest(self):
