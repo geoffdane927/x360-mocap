@@ -3,7 +3,7 @@
   "id": "x360mocap",
   "version": "${version}",
   "name": "Xbox 360 Kinect Mocap",
-  "description": "Drive Minecraft movement and player animations using an Xbox 360 Kinect v1 through the x360-mocap UDP receiver.",
+  "description": "Replicate Xbox 360 Kinect head, arm and leg motion on Minecraft player models using GeckoLib.",
   "authors": ["x360-mocap"],
   "contact": { "sources": "https://github.com/geoffdane927/x360-mocap" },
   "license": "MIT",
@@ -17,6 +17,7 @@
     "fabricloader": ">=0.15.0",
     "minecraft": "1.20.1",
     "java": ">=17",
-    "fabric-api": "*"
+    "fabric-api": "*",
+    "geckolib": ">=4.7.4"
   }
 }
