@@ -2,7 +2,7 @@
 
 ## NUI device setup
 
-The project initializes the Xbox 360 NUI subsystem with `NuiInitialize(dwFlags)`, requesting color and skeleton support via `NUI_INITIALIZE_FLAG_USES_COLOR | NUI_INITIALIZE_FLAG_USES_SKELETON`. It then explicitly enables skeleton tracking and opens the color stream. These flags are required before opening the corresponding stream.
+The Xbox 360 XDK's `NuiInitialize` takes **two** arguments: subsystem flags and a hardware-thread selector. This project requests color and skeleton support with `NUI_INITIALIZE_FLAG_USES_COLOR | NUI_INITIALIZE_FLAG_USES_SKELETON`, and passes `NUI_INITIALIZE_DEFAULT_HARDWARE_THREAD` as the second argument. It then explicitly enables skeleton tracking and opens the color stream. Do not use the desktop Kinect SDK's one-argument form.
 - `NuiSkeletonTrackingEnable`
 - `NuiImageStreamOpen(NUI_IMAGE_TYPE_COLOR, NUI_IMAGE_RESOLUTION_640x480, ...)`
 
