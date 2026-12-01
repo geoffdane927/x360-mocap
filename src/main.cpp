@@ -1,46 +1,93 @@
 #include "kinect_nui.h"
 #include "mocap.h"
+#include "ui.h"
 #include <xtl.h>
 #include <xinput.h>
 #include <stdio.h>
+#include <string.h>
 
 static Recorder g_recorder;
 static Playback g_playback;
+static MocapTake g_playbackTake;
 static KinectNui g_kinect;
-static bool g_previousA = false;
-static unsigned int g_takeNumber = 0;
-static char g_status[128] = "Starting Kinect...";
+static MocapUI g_ui;
+static MocapFrame g_liveFrame;
+static bool g_hasLiveFrame = false;
+static bool g_previousA = false, g_previousX = false;
+static bool g_previousLeft = false, g_previousRight = false, g_previousB = false;
+static unsigned int g_takeNumber = 0, g_selectedTake = 0, g_takeCount = 0;
+static char g_status[160] = "Starting Kinect...";
+static BYTE g_cameraPixels[640 * 480 * 4];
 
+static bool FileExists(const char* path) {
+    FILE* f = fopen(path, "rb");
+    if (!f) return false;
+    fclose(f);
+    return true;
+}
+static bool LoadTake(unsigned int index) {
+    char path[80];
+    sprintf(path, "Hdd1:\\Mocap\\TAKE%03u.MOC", index);
+    if (g_playbackTake.Load(path)) return true;
+    sprintf(path, "Usb0:\\Mocap\\TAKE%03u.MOC", index);
+    return g_playbackTake.Load(path);
+}
+static void ScanTakes() {
+    char path[80];
+    g_takeCount = 0;
+    for (unsigned int i=0; i<1000; ++i) {
+        sprintf(path, "Hdd1:\\Mocap\\TAKE%03u.MOC", i);
+        if (!FileExists(path)) {
+            sprintf(path, "Usb0:\\Mocap\\TAKE%03u.MOC", i);
+            if (!FileExists(path)) break;
+        }
+        ++g_takeCount;
+    }
+    g_takeNumber = g_takeCount;
+    if (g_takeCount) {
+        g_selectedTake = g_takeCount - 1;
+        LoadTake(g_selectedTake);
+    }
+}
 static bool SaveTake() {
-    char path[64];
+    char path[80];
     CreateDirectoryA("Hdd1:\\Mocap", 0);
     CreateDirectoryA("Usb0:\\Mocap", 0);
-    for (unsigned int n = g_takeNumber; n < 1000; ++n) {
-        sprintf(path, "Hdd1:\\Mocap\\TAKE%03u.MOC", n);
-        if (g_recorder.StopAndSave(path)) {
-            g_takeNumber = n + 1;
-            sprintf(g_status, "Saved %s", path);
-            return true;
+    sprintf(path, "Hdd1:\\Mocap\\TAKE%03u.MOC", g_takeNumber);
+    if (g_recorder.StopAndSave(path)) {
+        sprintf(g_status, "Saved %s", path);
+    } else {
+        sprintf(path, "Usb0:\\Mocap\\TAKE%03u.MOC", g_takeNumber);
+        if (!g_recorder.Take().Count() || !g_recorder.Take().Save(path)) {
+            strcpy(g_status, "SAVE FAILED - check HDD/USB storage");
+            return false;
         }
-        // If the HDD path is unavailable, try removable storage.
-        sprintf(path, "Usb0:\\Mocap\\TAKE%03u.MOC", n);
-        if (g_recorder.Take().Count() && g_recorder.Take().Save(path)) {
-            g_takeNumber = n + 1;
-            sprintf(g_status, "Saved %s", path);
-            return true;
-        }
+        sprintf(g_status, "Saved %s", path);
     }
-    strcpy(g_status, "SAVE FAILED - check storage");
-    return false;
+    ScanTakes();
+    return true;
+}
+static void SelectTake(int direction) {
+    if (!g_takeCount) return;
+    if (direction < 0) g_selectedTake = g_selectedTake ? g_selectedTake - 1 : g_takeCount - 1;
+    else g_selectedTake = (g_selectedTake + 1) % g_takeCount;
+    g_playback.Stop();
+    if (LoadTake(g_selectedTake)) {
+        sprintf(g_status, "Loaded TAKE%03u.MOC", g_selectedTake);
+    } else {
+        strcpy(g_status, "Could not load selected take");
+    }
 }
 
-// This entry point is intentionally a small capture-loop host. The final
-// XDK UI renderer is kept separate so the recording path remains testable.
 void __cdecl main() {
+    if (!g_ui.Initialize()) {
+        strcpy(g_status, "D3D9 interface initialization failed");
+    }
     if (!g_kinect.Initialize()) {
         sprintf(g_status, "%s", g_kinect.Status());
     } else {
-        strcpy(g_status, "Ready - press A to record");
+        strcpy(g_status, "Ready - A records, X plays a selected take");
+        ScanTakes();
     }
 
     DWORD lastTick = GetTickCount();
@@ -48,26 +95,55 @@ void __cdecl main() {
         XINPUT_STATE state;
         ZeroMemory(&state, sizeof(state));
         const bool connected = XInputGetState(0, &state) == ERROR_SUCCESS;
-        const bool aDown = connected && (state.Gamepad.wButtons & XINPUT_GAMEPAD_A);
+        const WORD buttons = connected ? state.Gamepad.wButtons : 0;
+        const bool aDown = (buttons & XINPUT_GAMEPAD_A) != 0;
+        const bool xDown = (buttons & XINPUT_GAMEPAD_X) != 0;
+        const bool bDown = (buttons & XINPUT_GAMEPAD_B) != 0;
+        const bool leftDown = (buttons & XINPUT_GAMEPAD_DPAD_LEFT) != 0;
+        const bool rightDown = (buttons & XINPUT_GAMEPAD_DPAD_RIGHT) != 0;
+
         if (aDown && !g_previousA) {
             if (!g_recorder.IsRecording()) {
                 g_playback.Stop();
                 g_recorder.Start();
-                strcpy(g_status, "RECORDING - press A to stop");
+                strcpy(g_status, "RECORDING - press A again to stop and save");
             } else {
                 SaveTake();
             }
         }
-        g_previousA = aDown;
+        if (xDown && !g_previousX && !g_recorder.IsRecording()) {
+            if (g_playback.IsPlaying()) g_playback.Stop();
+            else if (g_playbackTake.Count()) {
+                g_playback.Start(&g_playbackTake);
+                strcpy(g_status, "Playing selected take");
+            } else strcpy(g_status, "No saved takes - record one with A");
+        }
+        if (bDown && !g_previousB) {
+            g_playback.Stop();
+            strcpy(g_status, "Live Kinect view");
+        }
+        if (leftDown && !g_previousLeft) SelectTake(-1);
+        if (rightDown && !g_previousRight) SelectTake(1);
+
+        g_previousA=aDown; g_previousX=xDown; g_previousB=bDown;
+        g_previousLeft=leftDown; g_previousRight=rightDown;
 
         MocapFrame sample;
         if (g_kinect.Poll(sample)) {
+            g_liveFrame = sample;
+            g_hasLiveFrame = true;
             g_recorder.Push(sample);
         }
+        if (g_kinect.PollColor(g_cameraPixels, 640*4))
+            g_ui.UpdateCamera(g_cameraPixels, 640*4);
 
         const unsigned int now = GetTickCount();
-        g_playback.Update(now - lastTick);
-        lastTick = now;
+        g_playback.Update(now-lastTick);
+        lastTick=now;
+        const MocapFrame* playbackFrame = g_playback.Current();
+        g_ui.Render(g_status,g_recorder.IsRecording(),g_playback.IsPlaying(),
+                    g_hasLiveFrame,&g_liveFrame,playbackFrame,g_selectedTake,
+                    g_takeCount,g_playbackTake.Count());
         Sleep(1);
     }
 }
