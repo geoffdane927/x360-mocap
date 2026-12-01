@@ -14,11 +14,11 @@ The API call pattern follows the Kinect NUI image-stream model documented in the
 
 ## Renderer
 
-`src/ui.cpp` creates a 1280x720 D3D9 device, draws the camera texture, projects the 20 joint positions into the skeleton panel, connects tracked bones, and draws the controller/status overlay. It uses D3DX9 font support for text. If the installed XDK's D3DX9 package exposes a different font helper or library variant, adapt that call to the matching XDK library.
+`src/ui.cpp` creates a 1280x720 D3D9 device and uses shader-model-3 vertex/pixel shaders plus a vertex buffer. The Xbox 360 GPU does not use the desktop D3D9 fixed-function pipeline, so this renderer does not call `DrawPrimitiveUP` or rely on fixed-function vertex formats. The font is an embedded 8x8 bitmap atlas (`src/font8x8.h`, public-domain source attribution in the header). The camera texture and font atlas use the Xenon linear texture format `D3DFMT_LIN_A8R8G8B8`; CPU updates use ordinary `LockRect`/`UnlockRect`, not desktop-only dynamic-texture flags.
 
 ## Build dependencies
 
-Compile all files under `src/` and link the Xbox 360 XDK versions of D3D9, D3DX9, XInput, and NUI. The NUI sample link set commonly includes `nuiapi`, `nuihandles`, and `st`; verify the actual library names and configuration suffixes in the installed XDK.
+Run `build.bat` from a Windows command prompt. It expects `XEDK` to point to the installed SDK (default: `C:\Program Files (x86)\Microsoft Xbox 360 SDK`) and uses `bin\win32\cl.exe`, `link.exe`, and `imagexex.exe`. It links `d3d9`, `d3dx9`, `xgraphics`, `nuiapi`, `nuihandles`, `st`, `xapilib`, and `xboxkrnl`. If your XDK uses a different directory layout or library suffix, adjust the script to match that installation.
 
 ## Storage
 
