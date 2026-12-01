@@ -14,7 +14,16 @@ import java.util.Map;
 
 @Mixin(EntityRenderers.class)
 public abstract class EntityRenderersMixin {
-    @Inject(method = "reloadPlayerRenderers", at = @At("RETURN"))
+    /*
+     * Use the 1.20.1 intermediary name and full descriptor here. The published
+     * runtime log showed that the named selector was not remapped because the
+     * refmap was not loaded by this build. method_32177 is the 1.20.1
+     * intermediary name for EntityRenderers.reloadPlayerRenderers(Context).
+     */
+    @Inject(
+        method = "method_32177(Lnet/minecraft/class_5617$class_5618;)Ljava/util/Map;",
+        at = @At("RETURN")
+    )
     private static void x360mocap$createGeckoRenderers(
             EntityRendererFactory.Context context,
             CallbackInfoReturnable<Map<String, EntityRenderer<? extends PlayerEntity>>> cir) {
