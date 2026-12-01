@@ -16,9 +16,23 @@ The API call pattern follows the Kinect NUI image-stream model documented in the
 
 `src/ui.cpp` creates a 1280x720 D3D9 device and uses shader-model-3 vertex/pixel shaders plus a vertex buffer. The Xbox 360 GPU does not use the desktop D3D9 fixed-function pipeline, so this renderer does not call `DrawPrimitiveUP` or rely on fixed-function vertex formats. The font is an embedded 8x8 bitmap atlas (`src/font8x8.h`, public-domain source attribution in the header). The camera texture and font atlas use the Xenon linear texture format `D3DFMT_LIN_A8R8G8B8`; CPU updates use ordinary `LockRect`/`UnlockRect`, not desktop-only dynamic-texture flags.
 
-## Build dependencies
+## Visual Studio 2010 build and deploy
 
-Run `build.bat` from a Windows command prompt. It expects `XEDK` to point to the installed SDK (default: `C:\Program Files (x86)\Microsoft Xbox 360 SDK`) and uses `bin\win32\cl.exe`, `link.exe`, and `imagexex.exe`. It links `d3d9`, `d3dx9`, `xgraphics`, `nuiapi`, `nuihandles`, `st`, `xapilib`, and `xboxkrnl`. If your XDK uses a different directory layout or library suffix, adjust the script to match that installation.
+Open the root `x360-mocap.sln` with Visual Studio 2010 and the full Xbox 360 XDK installed, including the XDK's **Xbox 360** C++ platform integration. Build the `Release | Xbox 360` configuration.
+
+The project file uses the XDK `2010-01` platform toolset and declares a `CopyToHardDrive` deployment target. The post-build event runs:
+
+```bat
+"%XEDK%\\bin\\win32\\xbreboot.exe" $(RemotePath)
+```
+
+This asks the XDK's reboot/launch utility to start the deployed XEX on the configured default console. It is not a general-purpose network deployer: the target console must already be registered and selected as **Default Console** in Xbox 360 Neighborhood, and XBDM must be running on the console. On an RGH/JTAG retail console, this normally means enabling `xbdm.xex` in DashLaunch and rebooting. Neighborhood uses XBDM to browse and remotely execute XEX files.
+
+The build output is `build\\Release\\bin\\default.xex`. If the compiler/link succeeds but deployment fails, the XEX may still be usable; inspect the deployment/post-build error separately and launch the output manually through Neighborhood.
+
+## Command-line build
+
+Run `build.bat` from a Windows command prompt. It expects `XEDK` to point to the installed SDK (default: `C:\\Program Files (x86)\\Microsoft Xbox 360 SDK`) and uses `bin\\win32\\cl.exe`, `link.exe`, and `imagexex.exe`. This standalone script only compiles and packages the XEX; automatic Neighborhood deployment and launch are configured in the Visual Studio project. It links `d3d9`, `d3dx9`, `xgraphics`, `nuiapi`, `nuihandles`, `st`, `xapilib`, and `xboxkrnl`. If your XDK uses a different directory layout or library suffix, adjust the script to match that installation.
 
 ## Storage
 
@@ -30,4 +44,4 @@ Version 1 begins with an `X36MOCAP` header followed by frame count and joint cou
 
 ## Important verification note
 
-The code is committed but has not been compiled or run with the user's exact Xbox 360 XDK. The Xbox 360 SDK's NUI and D3DX headers/import libraries must be checked by the actual compiler. Do not treat this source milestone as a verified XEX.
+The code and Visual Studio deployment settings are committed but have not been compiled or run with the user's exact Xbox 360 XDK. The Xbox 360 SDK's NUI and D3DX headers/import libraries, project deployment target, and Neighborhood auto-launch must be verified with the actual toolchain and console. Do not treat this source milestone as a verified XEX or successful hardware launch.
