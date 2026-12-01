@@ -42,7 +42,7 @@ The loader also accepts version 1 files, whose frame records already contain XYZ
 
 ## Live UDP streaming to Windows
 
-When a file named stream.cfg exists beside the running XEX (opened through game:\\stream.cfg), the title initializes XNet/Winsock and sends one UDP datagram for each tracked skeleton frame to the configured IPv4 address. The file's first non-empty, non-comment line is PC_IP or PC_IP:PORT; the default port is 27960. The example template is stream.cfg.example. Without the file, no network initialization is attempted.
+The title initializes XNet/Winsock and sends one UDP datagram for each tracked skeleton frame to the built-in destination **10.10.20.113:27960**. No config file is read or required. To change the destination, edit STREAM_PC_IP in src/streaming.cpp and rebuild.
 
 The wire format is network byte order, protocol version 1:
 - 20-byte header: ASCII X3LS, uint32 version, uint32 elapsed milliseconds, uint32 Kinect tracking ID, uint32 joint count (20).
