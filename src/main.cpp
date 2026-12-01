@@ -7,7 +7,6 @@
 static Recorder g_recorder;
 static Playback g_playback;
 static KinectNui g_kinect;
-static MocapTake g_loadedTake;
 static bool g_previousA = false;
 static unsigned int g_takeNumber = 0;
 static char g_status[128] = "Starting Kinect...";
@@ -36,7 +35,6 @@ static bool SaveTake() {
 // This entry point is intentionally a small capture-loop host. The final
 // XDK UI renderer is kept separate so the recording path remains testable.
 void __cdecl main() {
-    ZeroMemory(&g_recorder, sizeof(g_recorder));
     if (!g_kinect.Initialize()) {
         sprintf(g_status, "%s", g_kinect.Status());
     } else {
