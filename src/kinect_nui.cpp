@@ -85,8 +85,12 @@ bool KinectNui::PollColor(BYTE* destination, unsigned int destinationPitch) {
         locked.pBits && locked.Pitch >= (LONG)(COLOR_WIDTH * 4)) {
         const BYTE* source = (const BYTE*)locked.pBits;
         for (unsigned int y = 0; y < COLOR_HEIGHT; ++y) {
-            memcpy(destination + y * destinationPitch,
-                   source + y * locked.Pitch, COLOR_WIDTH * 4);
+            BYTE* row = destination + y * destinationPitch;
+            memcpy(row, source + y * locked.Pitch, COLOR_WIDTH * 4);
+            // NUI color pixels are RGBX/BGRX on some XDK builds. Force
+            // opaque alpha so D3D alpha blending cannot hide the image.
+            for (unsigned int x = 0; x < COLOR_WIDTH; ++x)
+                row[x * 4 + 3] = 0xFF;
         }
         copied = true;
         imageFrame.pFrameTexture->UnlockRect(0);
