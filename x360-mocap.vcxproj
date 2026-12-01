@@ -57,12 +57,14 @@
     <ClInclude Include="src\kinect_nui.h" />
     <ClInclude Include="src\mocap.h" />
     <ClInclude Include="src\ui.h" />
+    <ClInclude Include="src\streaming.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="src\kinect_nui.cpp" />
     <ClCompile Include="src\main.cpp" />
     <ClCompile Include="src\mocap.cpp" />
     <ClCompile Include="src\ui.cpp" />
+    <ClCompile Include="src\streaming.cpp" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>
