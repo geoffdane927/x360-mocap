@@ -40,6 +40,17 @@ Version 2 files begin with the eight-byte X36MOCAP signature, version, frame cou
 
 The loader also accepts version 1 files, whose frame records already contain XYZ floats but have no coordinate-system metadata. This preserves compatibility with existing takes and makes the v2 format self-describing for a future converter.
 
+## Live UDP streaming to Windows
+
+When a file named stream.cfg exists beside the running XEX (opened through game:\\stream.cfg), the title initializes XNet/Winsock and sends one UDP datagram for each tracked skeleton frame to the configured IPv4 address. The file's first non-empty, non-comment line is PC_IP or PC_IP:PORT; the default port is 27960. The example template is stream.cfg.example. Without the file, no network initialization is attempted.
+
+The wire format is network byte order, protocol version 1:
+- 20-byte header: ASCII X3LS, uint32 version, uint32 elapsed milliseconds, uint32 Kinect tracking ID, uint32 joint count (20).
+- 20 joint records in the project's Kinect v1 joint order. Each record is float32 X metres, float32 Y metres, float32 Z metres, and one byte tracking flag.
+- Datagram length is 280 bytes. All numeric fields, including IEEE-754 float bit patterns, are serialized big-endian.
+
+The Windows receiver is tools/windows_receiver.py and uses only Python's standard library (Tkinter + UDP sockets). Run tools/run_windows_receiver.bat or py -3 tools\\windows_receiver.py. It listens on UDP 27960, draws the 3D points using a perspective projection, and shows packet source and status. Windows Firewall must allow inbound UDP on the chosen port. The PC and Xbox must be reachable on the same LAN. The stream contains skeleton data only, not RGB camera video.
+
 ## Important verification note
 
-The source and Visual Studio deployment settings have not been compiled or run with the user's exact Xbox 360 XDK. In particular, verify game:\\ write access on the target launch location and test the RGB event stream on the physical console. Do not treat this source milestone as a verified XEX or successful hardware launch.
+The source and Visual Studio deployment settings have not been compiled or run with the user's exact Xbox 360 XDK. The D3DPOOL_DEFAULT correction and UDP/XNet imports also require confirmation against the exact installed XDK library set. In particular, verify game:\\ write access on the target launch location and test the RGB event stream on the physical console. Do not treat this source milestone as a verified XEX or successful hardware launch.
