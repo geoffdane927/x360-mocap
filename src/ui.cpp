@@ -221,7 +221,7 @@ void MocapUI::Render(const char* status,bool recording,bool playing,
     Text(44,124,2.0f,0xFFB9D5E8,"CAMERA / RGB 640 X 480");
     Text(664,124,2.0f,0xFFB9D5E8,"SKELETON / 20 JOINTS");
     if(cameraReady_&&cameraTexture_) {
-        PushQuad(s_imageVerts,s_imageCount,40,158,568,368,0xFFFFFFFF,0,0,1,1);
+        PushQuad(s_imageVerts,s_imageCount,79,158,490,368,0xFFFFFFFF,0,0,1,1);
     } else {
         FillRect(40,158,568,368,0xFF0D151E);
         Text(74,300,3.0f,0xFF8DA6B8,"NO RGB FRAME");
