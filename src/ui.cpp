@@ -24,9 +24,11 @@ static const int kBones[][2] = {
 };
 static const int kBoneCount=sizeof(kBones)/sizeof(kBones[0]);
 
-static float ClipX(float px) { return px*(2.0f/(float)SCREEN_W)-1.0f; }
-static float ClipY(float py) { return 1.0f-py*(2.0f/(float)SCREEN_H); }
+static float ClipX(float px) { return px*(2.0f/(float)s_backBufferWidth)-1.0f; }
+static float ClipY(float py) { return 1.0f-py*(2.0f/(float)s_backBufferHeight); }
 static void SetVertex(UiVertex* v,float x,float y,DWORD c,float u,float vv) {
+    x *= (float)s_backBufferWidth/(float)SCREEN_W;
+    y *= (float)s_backBufferHeight/(float)SCREEN_H;
     v->x=ClipX(x); v->y=ClipY(y); v->z=0.5f; v->w=1.0f;
     v->color=c; v->u=u; v->v=vv;
 }
@@ -119,6 +121,9 @@ bool MocapUI::Initialize() {
     if(s_backBufferHeight>720) s_backBufferHeight=720;
     pp.BackBufferWidth=s_backBufferWidth; pp.BackBufferHeight=s_backBufferHeight;
     pp.BackBufferFormat=D3DFMT_X8R8G8B8; pp.BackBufferCount=1;
+    pp.Windowed=FALSE;
+    pp.FullScreen_RefreshRateInHz=60;
+    pp.hDeviceWindow=NULL;
     pp.MultiSampleType=D3DMULTISAMPLE_NONE;
     pp.EnableAutoDepthStencil=TRUE;
     pp.AutoDepthStencilFormat=D3DFMT_D24S8;
@@ -137,6 +142,17 @@ bool MocapUI::Initialize() {
     viewport.Width=s_backBufferWidth; viewport.Height=s_backBufferHeight;
     viewport.MinZ=0.0f; viewport.MaxZ=1.0f;
     device_->SetViewport(&viewport);
+
+    // Verify the actual full-screen swap chain before any shader or vertex
+    // resource is created. This also prevents an uninitialized black front
+    // buffer while later initialization is running.
+    device_->Clear(0,0,D3DCLEAR_TARGET,0xFF203850,1.0f,0);
+    HRESULT initialPresent=device_->Present(0,0,0,0);
+    if(FAILED(initialPresent)) {
+        char message[96];
+        sprintf(message,"[x360-mocap] Initial full-screen Present failed: 0x%08lx\\r\\n",(unsigned long)initialPresent);
+        OutputDebugStringA(message);
+    }
 
     device_->SetRenderState(D3DRS_HALFPIXELOFFSET,TRUE);
     device_->SetRenderState(D3DRS_ZENABLE,FALSE);
