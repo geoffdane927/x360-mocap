@@ -39,7 +39,7 @@ The GitHub Actions workflow builds the mod and publishes a downloadable jar arti
 
 ## Minecraft 1.20.1 Fabric + GeckoLib companion
 
-The companion mod in [minecraft-fabric](minecraft-fabric/README.md) now uses GeckoLib 4.7.4 to render Kinect-driven head, arm and leg movement on the player's normal skin. Kinect no longer controls walking or strafing; normal Minecraft movement is unchanged. The updated receiver forwards the Xbox's UDP 27960 packets to the mod on IPv4 loopback UDP 27961. Every player who should see the animation needs Fabric API, GeckoLib 4.7.4 and the companion mod.
+The companion mod in [minecraft-fabric](minecraft-fabric/README.md) now uses GeckoLib 4.7.4 to render Kinect-driven head, arm and leg movement on the player's normal skin. Kinect no longer controls walking or strafing; normal Minecraft movement is unchanged. The updated receiver forwards the Xbox's UDP 27960 packets to the mod on IPv4 loopback UDP 27961. Every player who should see the animation needs Fabric API and the companion mod (GeckoLib 4.7.4 is bundled inside its jar).
 
 The current implementation replaces the remote player's rendered body only while a fresh Kinect pose is available. Armor, held items, capes and elytra are not yet reproduced by the GeckoLib replacement renderer. See [the Fabric companion README](minecraft-fabric/README.md) for installation and limitations.
 
