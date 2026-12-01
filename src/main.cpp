@@ -156,18 +156,9 @@ static void SelectTake(int direction) {
 void __cdecl main() {
     if (!g_ui.Initialize()) {
         OutputDebugStringA("[x360-mocap] D3D9 UI initialization failed; staying resident for diagnostics.\\r\\n");
-        // Do not silently drop back to the dashboard on an initialization
-        // error. Keep the title alive so the debugger can capture the exact
-        // initialization failure; Back+Start is the deliberate escape.
-        for (;;) {
-            XINPUT_STATE failedState;
-            ZeroMemory(&failedState, sizeof(failedState));
-            if (XInputGetState(0, &failedState) == ERROR_SUCCESS &&
-                (failedState.Gamepad.wButtons & (XINPUT_GAMEPAD_BACK | XINPUT_GAMEPAD_START)) ==
-                (XINPUT_GAMEPAD_BACK | XINPUT_GAMEPAD_START))
-                break;
-            Sleep(100);
-        }
+        // Never trap the user on a black screen if D3D initialization fails.
+        // Emit the precise failure to the XDK debugger and return to the
+        // launcher/dashboard instead of waiting forever for a controller chord.
         g_ui.Shutdown();
         return;
     }
