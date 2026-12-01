@@ -1,6 +1,7 @@
 #include "kinect_nui.h"
 #include "mocap.h"
 #include "ui.h"
+#include "streaming.h"
 #include <xtl.h>
 #include <stdio.h>
 #include <string.h>
@@ -11,6 +12,7 @@ static Playback g_playback;
 static MocapTake g_playbackTake;
 static KinectNui g_kinect;
 static MocapUI g_ui;
+static LiveStreamer g_streamer;
 static MocapFrame g_liveFrame;
 static bool g_hasLiveFrame = false;
 static bool g_previousA = false, g_previousX = false;
@@ -153,7 +155,20 @@ static void SelectTake(int direction) {
 
 void __cdecl main() {
     if (!g_ui.Initialize()) {
-        OutputDebugStringA("[x360-mocap] D3D9 UI initialization failed\\r\\n");
+        OutputDebugStringA("[x360-mocap] D3D9 UI initialization failed; staying resident for diagnostics.\\r\\n");
+        // Do not silently drop back to the dashboard on an initialization
+        // error. Keep the title alive so the debugger can capture the exact
+        // initialization failure; Back+Start is the deliberate escape.
+        for (;;) {
+            XINPUT_STATE failedState;
+            ZeroMemory(&failedState, sizeof(failedState));
+            if (XInputGetState(0, &failedState) == ERROR_SUCCESS &&
+                (failedState.Gamepad.wButtons & (XINPUT_GAMEPAD_BACK | XINPUT_GAMEPAD_START)) ==
+                (XINPUT_GAMEPAD_BACK | XINPUT_GAMEPAD_START))
+                break;
+            Sleep(100);
+        }
+        g_ui.Shutdown();
         return;
     }
     if (!g_kinect.Initialize()) {
@@ -161,6 +176,7 @@ void __cdecl main() {
     } else {
         strcpy(g_status, "Ready - A records, X plays a selected take");
     }
+    g_streamer.Start();
     ScanTakes();
 
     DWORD lastTick = GetTickCount();
@@ -209,6 +225,7 @@ void __cdecl main() {
             g_liveFrame = sample;
             g_hasLiveFrame = true;
             g_recorder.Push(sample);
+            if (g_streamer.IsActive()) g_streamer.Send(sample);
         }
         if (g_kinect.PollColor(g_cameraPixels, 640 * 4)) {
             if (g_ui.UpdateCamera(g_cameraPixels, 640 * 4) &&
@@ -225,12 +242,13 @@ void __cdecl main() {
         g_playback.Update(now - lastTick);
         lastTick = now;
         const MocapFrame* playbackFrame = g_playback.Current();
-        g_ui.Render(g_status, g_recorder.IsRecording(), g_playback.IsPlaying(),
+        g_ui.Render(g_status, g_streamer.Status(), g_recorder.IsRecording(), g_playback.IsPlaying(),
                     g_hasLiveFrame, &g_liveFrame, playbackFrame, g_selectedTake,
                     g_takeCount, g_playbackTake.Count());
         Sleep(1);
     }
     g_playback.Stop();
+    g_streamer.Stop();
     g_kinect.Shutdown();
     g_ui.Shutdown();
 }
