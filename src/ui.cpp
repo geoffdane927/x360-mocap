@@ -71,7 +71,7 @@ void MocapUI::Line(float x1,float y1,float x2,float y2,DWORD c,float width) {
     if (!device_) return;
     UiVertex v[2]={{x1,y1,0,1,c},{x2,y2,0,1,c}};
     device_->SetTexture(0,0); device_->SetRenderState(D3DRS_ANTIALIASEDLINEENABLE,TRUE);
-    device_->SetRenderState(D3DRS_LINEWIDTH,*(DWORD*)&width);
+    (void)width;
     device_->SetFVF(UI_FVF); device_->DrawPrimitiveUP(D3DPT_LINELIST,1,v,sizeof(UiVertex));
 }
 void MocapUI::Text(float x,float y,const char* value,DWORD color,int size) {
