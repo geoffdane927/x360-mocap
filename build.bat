@@ -41,7 +41,7 @@ for %%f in ("%ROOT%src\*.cpp") do (
 echo [2/3] Linking Xenon executable...
 set "RSP=%OBJDIR%\link.rsp"
 >"%RSP%" echo /nologo /MACHINE:PPCBE /XEX:NO /STACK:262144,262144 /OUT:"%BINDIR%\default.exe"
->>"%RSP%" echo d3d9.lib d3dx9.lib xgraphics.lib nuiapi.lib nuihandles.lib st.lib xapilib.lib xnet.lib wsock32.lib xboxkrnl.lib
+>>"%RSP%" echo d3d9.lib d3dx9.lib xgraphics.lib nuiapi.lib nuihandles.lib st.lib xapilib.lib xnet.lib xboxkrnl.lib
 for %%f in ("%ROOT%src\*.cpp") do >>"%RSP%" echo "%OBJDIR%\%%~nf.obj"
 "%XBIN%\link.exe" @"%RSP%"
 if errorlevel 1 goto :fail
