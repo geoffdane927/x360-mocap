@@ -42,7 +42,7 @@
       <PreprocessorDefinitions>NDEBUG;_XBOX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <Link>
-      <AdditionalDependencies>d3d9.lib;d3dx9.lib;xgraphics.lib;nuiapi.lib;nuihandles.lib;st.lib;xapilib.lib;xnet.lib;xboxkrnl.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>d3d9.lib;xgraphics.lib;nuiapi.lib;nuihandles.lib;st.lib;xapilib.lib;xnet.lib;xboxkrnl.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <SetChecksum>true</SetChecksum>
       <OptimizeReferences>true</OptimizeReferences>
