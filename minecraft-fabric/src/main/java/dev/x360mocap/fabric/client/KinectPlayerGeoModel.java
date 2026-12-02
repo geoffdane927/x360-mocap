@@ -11,87 +11,70 @@ import software.bernie.geckolib.core.animation.AnimationState;
 import software.bernie.geckolib.model.GeoModel;
 import software.bernie.geckolib.model.data.EntityModelData;
 
-/** GeckoLib player rig. The actual player's downloaded skin is used as the model texture. */
 public final class KinectPlayerGeoModel extends GeoModel<KinectPlayerAnimatable> {
     private static final Identifier CLASSIC_MODEL = new Identifier("x360mocap", "geo/player_classic.geo.json");
     private static final Identifier SLIM_MODEL = new Identifier("x360mocap", "geo/player_slim.geo.json");
     private static final Identifier ANIMATION = new Identifier("x360mocap", "animations/player.animation.json");
     private static final Identifier FALLBACK_TEXTURE = new Identifier("minecraft", "textures/entity/steve.png");
-
     private final boolean slim;
 
     public KinectPlayerGeoModel(boolean slim) { this.slim = slim; }
-
-    @Override public Identifier getModelResource(KinectPlayerAnimatable animatable) {
-        return slim ? SLIM_MODEL : CLASSIC_MODEL;
-    }
-
+    @Override public Identifier getModelResource(KinectPlayerAnimatable animatable) { return slim ? SLIM_MODEL : CLASSIC_MODEL; }
     @Override public Identifier getTextureResource(KinectPlayerAnimatable animatable) {
         AbstractClientPlayerEntity player = KinectPlayerAnimatable.currentPlayer();
         return player == null ? FALLBACK_TEXTURE : player.getSkinTexture();
     }
-
-    @Override public Identifier getAnimationResource(KinectPlayerAnimatable animatable) {
-        return ANIMATION;
-    }
+    @Override public Identifier getAnimationResource(KinectPlayerAnimatable animatable) { return ANIMATION; }
 
     @Override
     public void setCustomAnimations(KinectPlayerAnimatable animatable, long instanceId,
-                                    AnimationState<KinectPlayerAnimatable> animationState) {
-        super.setCustomAnimations(animatable, instanceId, animationState);
-        if (animationState == null) return;
-        Entity entity = animationState.getData(DataTickets.ENTITY);
+                                    AnimationState<KinectPlayerAnimatable> state) {
+        super.setCustomAnimations(animatable, instanceId, state);
+        if (state == null) return;
+        Entity entity = state.getData(DataTickets.ENTITY);
         if (!(entity instanceof AbstractClientPlayerEntity player)) return;
-
         Pose pose = PoseStore.get(player.getUuid());
         if (pose == null) return;
 
-        /*
-         * Kinect camera space has +Z pointing away from the camera. Minecraft's
-         * player model faces -Z, so depth must be mirrored before making angles.
-         * The measured X component already supplies the side/sign for each limb;
-         * applying an extra sign flip to right-side bones mirrored them twice.
-         */
         if (pose.has(2) && pose.has(3)) {
-            float[] neck = modelDirection(pose, 2, 3);
+            float[] neck = direction(pose, 2, 3);
             CoreGeoBone head = getAnimationProcessor().getBone("head");
             if (head != null) {
-                head.setRotX(clamp((float)Math.atan2(-neck[2], neck[1]), -0.55f, 0.55f));
-                head.setRotZ(clamp((float)Math.atan2(-neck[0], neck[1]), -0.55f, 0.55f));
-                // Kinect v1 has no face-orientation joint; retain Minecraft look yaw.
-                EntityModelData look = animationState.getData(DataTickets.ENTITY_MODEL_DATA);
+                head.setRotX(clamp((float)Math.atan2(-neck[2], neck[1]), -0.45f, 0.45f));
+                head.setRotZ(clamp((float)Math.atan2(-neck[0], neck[1]), -0.45f, 0.45f));
+                EntityModelData look = state.getData(DataTickets.ENTITY_MODEL_DATA);
                 if (look != null) head.setRotY(look.netHeadYaw() * ((float)Math.PI / 180.0f));
             }
         }
 
-        applyLimb(pose, 4, 7, "left_arm", false);
-        applyLimb(pose, 8, 11, "right_arm", false);
-        applyLimb(pose, 12, 15, "left_leg", true);
-        applyLimb(pose, 16, 19, "right_leg", true);
+        // Kinect anatomical sides appear reversed in the Minecraft model's local X frame.
+        // Use upper-arm and upper-leg segments so rotation is rooted at the shoulder/hip.
+        applyUpperSegment(pose, 4, 5, "right_arm", false);
+        applyUpperSegment(pose, 8, 9, "left_arm", false);
+        applyUpperSegment(pose, 12, 13, "right_leg", true);
+        applyUpperSegment(pose, 16, 17, "left_leg", true);
     }
 
-    private void applyLimb(Pose pose, int from, int to, String boneName, boolean leg) {
-        if (!pose.has(from) || !pose.has(to)) return;
-        float[] d = modelDirection(pose, from, to);
+    private void applyUpperSegment(Pose pose, int start, int end, String boneName, boolean leg) {
+        if (!pose.has(start) || !pose.has(end)) return;
+        float[] d = direction(pose, start, end);
         CoreGeoBone bone = getAnimationProcessor().getBone(boneName);
         if (bone == null) return;
-
-        // All four model limbs rest vertically down from their pivots.
-        float pitch = (float)Math.atan2(-d[2], Math.max(0.05f, -d[1]));
-        float roll = (float)Math.atan2(d[0], Math.max(0.05f, -d[1]));
-        bone.setRotX(clamp(pitch, leg ? -1.15f : -1.65f, leg ? 1.15f : 1.65f));
-        bone.setRotZ(clamp(roll, leg ? -0.65f : -1.35f, leg ? 0.65f : 1.35f));
+        float rotX = (float)Math.atan2(-d[2], -d[1]);
+        float rotZ = (float)Math.atan2(d[0], -d[1]);
+        float maxX = leg ? 0.85f : 1.35f;
+        float maxZ = leg ? 0.55f : 1.0f;
+        bone.setRotX(clamp(rotX, -maxX, maxX));
+        bone.setRotZ(clamp(rotZ, -maxZ, maxZ));
     }
 
-    /** Normalized Kinect joint vector converted to Minecraft model space. */
-    private static float[] modelDirection(Pose pose, int from, int to) {
+    private static float[] direction(Pose pose, int from, int to) {
         float x = pose.x(to) - pose.x(from);
         float y = pose.y(to) - pose.y(from);
         float z = -(pose.z(to) - pose.z(from));
-        float length = (float)Math.sqrt(x * x + y * y + z * z);
-        if (!Float.isFinite(length) || length < 0.0001f)
-            return new float[]{0.0f, -1.0f, 0.0f};
-        return new float[]{x / length, y / length, z / length};
+        float length = (float)Math.sqrt(x*x + y*y + z*z);
+        if (!Float.isFinite(length) || length < 0.0001f) return new float[]{0.0f, -1.0f, 0.0f};
+        return new float[]{x/length, y/length, z/length};
     }
 
     private static float clamp(float value, float min, float max) {
