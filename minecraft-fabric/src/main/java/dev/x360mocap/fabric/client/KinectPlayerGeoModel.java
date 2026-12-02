@@ -20,23 +20,18 @@ public final class KinectPlayerGeoModel extends GeoModel<KinectPlayerAnimatable>
 
     private final boolean slim;
 
-    public KinectPlayerGeoModel(boolean slim) {
-        this.slim = slim;
-    }
+    public KinectPlayerGeoModel(boolean slim) { this.slim = slim; }
 
-    @Override
-    public Identifier getModelResource(KinectPlayerAnimatable animatable) {
+    @Override public Identifier getModelResource(KinectPlayerAnimatable animatable) {
         return slim ? SLIM_MODEL : CLASSIC_MODEL;
     }
 
-    @Override
-    public Identifier getTextureResource(KinectPlayerAnimatable animatable) {
+    @Override public Identifier getTextureResource(KinectPlayerAnimatable animatable) {
         AbstractClientPlayerEntity player = KinectPlayerAnimatable.currentPlayer();
         return player == null ? FALLBACK_TEXTURE : player.getSkinTexture();
     }
 
-    @Override
-    public Identifier getAnimationResource(KinectPlayerAnimatable animatable) {
+    @Override public Identifier getAnimationResource(KinectPlayerAnimatable animatable) {
         return ANIMATION;
     }
 
@@ -45,62 +40,57 @@ public final class KinectPlayerGeoModel extends GeoModel<KinectPlayerAnimatable>
                                     AnimationState<KinectPlayerAnimatable> animationState) {
         super.setCustomAnimations(animatable, instanceId, animationState);
         if (animationState == null) return;
-
         Entity entity = animationState.getData(DataTickets.ENTITY);
         if (!(entity instanceof AbstractClientPlayerEntity player)) return;
 
         Pose pose = PoseStore.get(player.getUuid());
         if (pose == null) return;
 
-        // The head joint is positional, not a true face-orientation sensor. It provides
-        // head tilt (forward/back and side-to-side), not independent eye/head yaw.
+        /*
+         * Kinect camera space has +Z pointing away from the camera. Minecraft's
+         * player model faces -Z, so depth must be mirrored before making angles.
+         * The measured X component already supplies the side/sign for each limb;
+         * applying an extra sign flip to right-side bones mirrored them twice.
+         */
         if (pose.has(2) && pose.has(3)) {
-            float[] head = direction(pose, 2, 3);
-            CoreGeoBone headBone = getAnimationProcessor().getBone("head");
-            headBone.setRotX(clamp((float)Math.atan2(head[2], Math.max(0.001f, head[1])), -0.85f, 0.85f));
-            headBone.setRotZ(clamp((float)Math.atan2(head[0], Math.max(0.001f, head[1])), -0.85f, 0.85f));
-            // Kinect v1 supplies head position, not face direction. Preserve the
-            // Minecraft look yaw for horizontal facing while Kinect supplies tilt.
-            EntityModelData look = animationState.getData(DataTickets.ENTITY_MODEL_DATA);
-            if (look != null) headBone.setRotY(look.netHeadYaw() * ((float)Math.PI / 180.0f));
+            float[] neck = modelDirection(pose, 2, 3);
+            CoreGeoBone head = getAnimationProcessor().getBone("head");
+            if (head != null) {
+                head.setRotX(clamp((float)Math.atan2(-neck[2], neck[1]), -0.55f, 0.55f));
+                head.setRotZ(clamp((float)Math.atan2(-neck[0], neck[1]), -0.55f, 0.55f));
+                // Kinect v1 has no face-orientation joint; retain Minecraft look yaw.
+                EntityModelData look = animationState.getData(DataTickets.ENTITY_MODEL_DATA);
+                if (look != null) head.setRotY(look.netHeadYaw() * ((float)Math.PI / 180.0f));
+            }
         }
 
-        // Shoulder-to-hand vectors animate the complete arm. The model keeps the
-        // Minecraft skin UVs, including the outer hat/jacket/sleeve layers.
-        if (pose.has(4) && pose.has(7)) {
-            float[] arm = direction(pose, 4, 7);
-            CoreGeoBone bone = getAnimationProcessor().getBone("left_arm");
-            bone.setRotX(clamp((float)Math.atan2(-arm[2], Math.max(0.001f, -arm[1])), -2.75f, 2.75f));
-            bone.setRotZ(clamp((float)Math.atan2(arm[0], Math.max(0.001f, -arm[1])), -2.3f, 2.3f));
-        }
-        if (pose.has(8) && pose.has(11)) {
-            float[] arm = direction(pose, 8, 11);
-            CoreGeoBone bone = getAnimationProcessor().getBone("right_arm");
-            bone.setRotX(clamp((float)Math.atan2(-arm[2], Math.max(0.001f, -arm[1])), -2.75f, 2.75f));
-            bone.setRotZ(clamp((float)-Math.atan2(arm[0], Math.max(0.001f, -arm[1])), -2.3f, 2.3f));
-        }
-
-        // Hip-to-foot vectors animate each complete leg.
-        if (pose.has(12) && pose.has(15)) {
-            float[] leg = direction(pose, 12, 15);
-            CoreGeoBone bone = getAnimationProcessor().getBone("left_leg");
-            bone.setRotX(clamp((float)Math.atan2(-leg[2], Math.max(0.001f, -leg[1])), -1.8f, 1.8f));
-            bone.setRotZ(clamp((float)Math.atan2(leg[0], Math.max(0.001f, -leg[1])), -0.8f, 0.8f));
-        }
-        if (pose.has(16) && pose.has(19)) {
-            float[] leg = direction(pose, 16, 19);
-            CoreGeoBone bone = getAnimationProcessor().getBone("right_leg");
-            bone.setRotX(clamp((float)Math.atan2(-leg[2], Math.max(0.001f, -leg[1])), -1.8f, 1.8f));
-            bone.setRotZ(clamp((float)-Math.atan2(leg[0], Math.max(0.001f, -leg[1])), -0.8f, 0.8f));
-        }
+        applyLimb(pose, 4, 7, "left_arm", false);
+        applyLimb(pose, 8, 11, "right_arm", false);
+        applyLimb(pose, 12, 15, "left_leg", true);
+        applyLimb(pose, 16, 19, "right_leg", true);
     }
 
-    private static float[] direction(Pose pose, int from, int to) {
+    private void applyLimb(Pose pose, int from, int to, String boneName, boolean leg) {
+        if (!pose.has(from) || !pose.has(to)) return;
+        float[] d = modelDirection(pose, from, to);
+        CoreGeoBone bone = getAnimationProcessor().getBone(boneName);
+        if (bone == null) return;
+
+        // All four model limbs rest vertically down from their pivots.
+        float pitch = (float)Math.atan2(-d[2], Math.max(0.05f, -d[1]));
+        float roll = (float)Math.atan2(d[0], Math.max(0.05f, -d[1]));
+        bone.setRotX(clamp(pitch, leg ? -1.15f : -1.65f, leg ? 1.15f : 1.65f));
+        bone.setRotZ(clamp(roll, leg ? -0.65f : -1.35f, leg ? 0.65f : 1.35f));
+    }
+
+    /** Normalized Kinect joint vector converted to Minecraft model space. */
+    private static float[] modelDirection(Pose pose, int from, int to) {
         float x = pose.x(to) - pose.x(from);
         float y = pose.y(to) - pose.y(from);
-        float z = pose.z(to) - pose.z(from);
+        float z = -(pose.z(to) - pose.z(from));
         float length = (float)Math.sqrt(x * x + y * y + z * z);
-        if (length < 0.0001f) return new float[]{0.0f, 1.0f, 0.0f};
+        if (!Float.isFinite(length) || length < 0.0001f)
+            return new float[]{0.0f, -1.0f, 0.0f};
         return new float[]{x / length, y / length, z / length};
     }
 
